@@ -1,0 +1,491 @@
+openapi: 3.1.0
+info:
+  title: Visual Workspace API
+  version: 1.0.0
+  summary: Backend contract expected by the Visual Workspace frontend.
+  description: |
+    REST contract for the Visual Workspace diagramming frontend. The browser app
+    currently talks to a typed in-browser mock (`MockWorkspaceApi` in
+    `frontend/src/features/workspace/mock-api.ts`, implementing `WorkspaceApi`).
+    These paths, payloads, and invariants are what that adapter stands in for.
+
+    Base path: `/api/v1`. All request and response bodies are `application/json`
+    except `DELETE`, which returns no content.
+
+    ## Authentication
+
+    **All endpoints below require authentication.** Send
+    `Authorization: Bearer <JWT>` (a Supabase/Lovable Cloud access token). Requests
+    without a valid token receive `401`. The app has no login screen yet and the
+    mock adapter sends no credentials; when the adapter is replaced, the client
+    must attach the bearer token (e.g. via the Supabase auth middleware referenced
+    in `frontend/src/start.ts`). There are no public API endpoints in v1.
+
+    ## Concurrency
+
+    Saves use optimistic concurrency: `PUT .../document` carries the revision the
+    client is writing. A revision less than or equal to the stored revision must be
+    rejected with `409 Conflict` so a stale tab cannot overwrite newer work.
+
+    ## Document limits
+
+    A document may contain at most 2000 nodes and 5000 edges. IDs are unique across
+    nodes and edges, and every edge must reference existing node IDs. The server
+    must validate documents with the same rules as `validateDocument` in
+    `frontend/src/features/workspace/model.ts`.
+  contact:
+    name: Visual Workspace
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /
+    description: Same-origin deployment. Paths below include the full `/api/v1` prefix.
+tags:
+  - name: Projects
+    description: Project CRUD, document saves, and duplication.
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/projects:
+    get:
+      tags: [Projects]
+      operationId: listProjects
+      summary: List projects
+      description: Returns every project in the caller's personal workspace. Newest projects are typically first. Requires authentication.
+      responses:
+        '200':
+          description: All projects.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+              examples:
+                list:
+                  value:
+                    - id: demo-architecture
+                      name: Commerce system architecture
+                      description: Clients, services & data
+                      updatedAt: '2026-12-07T14:30:00Z'
+                      revision: 0
+                      document:
+                        schemaVersion: 1
+                        nodes: []
+                        edges: []
+                        viewport: { x: 0, y: 0, zoom: 1 }
+                        settings: { gridVisible: true, snapToGrid: true }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Projects]
+      operationId: createProject
+      summary: Create a project
+      description: |
+        Creates a project, usually from a blank document or a starter template.
+        `name` is trimmed; an empty name becomes "Untitled diagram". The server
+        assigns `id`, `updatedAt`, and `revision` (0 until the first save).
+        Requires authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectRequest'
+      responses:
+        '201':
+          description: Project created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/projects/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      tags: [Projects]
+      operationId: getProject
+      summary: Open a project
+      description: Returns one project including its full document. Requires authentication.
+      responses:
+        '200':
+          description: The project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Projects]
+      operationId: renameProject
+      summary: Rename a project
+      description: |
+        Renames a project and refreshes `updatedAt`. The name is trimmed; a blank
+        name leaves the existing name unchanged. Requires authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameProjectRequest'
+      responses:
+        '200':
+          description: Updated project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Projects]
+      operationId: deleteProject
+      summary: Delete a project
+      description: Permanently deletes the project. Requires authentication.
+      responses:
+        '204':
+          description: Project deleted; no content.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/projects/{id}/document:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    put:
+      tags: [Projects]
+      operationId: saveProjectDocument
+      summary: Save a project document
+      description: |
+        Replaces the project document and advances the revision. The submitted
+        `revision` must be strictly greater than the stored revision; otherwise the
+        server must respond `409` and leave the stored document unchanged. The
+        response is the updated project (with the new revision and `updatedAt`).
+        Requires authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveDocumentRequest'
+      responses:
+        '200':
+          description: Document saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/projects/{id}/duplicate:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    post:
+      tags: [Projects]
+      operationId: duplicateProject
+      summary: Duplicate a project
+      description: |
+        Creates an independent deep copy of the project's document. The copy is named
+        "<original name> (copy)" and starts at revision 0 with a new `id`. No request
+        body is sent. Requires authentication.
+      responses:
+        '201':
+          description: The duplicated project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Supabase/Lovable Cloud access token. Required on every endpoint in this API.
+  parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      description: Server-assigned project identifier.
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: Invalid request body or document validation failure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing, expired, or invalid bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: No project exists with the given ID.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: The submitted revision is not newer than the stored revision.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    Project:
+      type: object
+      description: A project and its editable diagram document.
+      required: [id, name, description, updatedAt, revision, document]
+      properties:
+        id:
+          type: string
+          description: Server-assigned identifier, unique within the workspace. Not guaranteed to be a UUID for legacy seed data.
+        name:
+          type: string
+          description: Display name.
+        description:
+          type: string
+          description: Short description (template description for seeded projects).
+        updatedAt:
+          type: string
+          format: date-time
+          description: ISO 8601 timestamp of the last create/rename/save.
+        revision:
+          type: integer
+          minimum: 0
+          description: Save counter. 0 until the first successful document save.
+        document:
+          $ref: '#/components/schemas/DiagramDocument'
+    CreateProjectRequest:
+      type: object
+      required: [name, document]
+      properties:
+        name:
+          type: string
+          description: Desired project name; trimmed, empty becomes "Untitled diagram".
+        document:
+          $ref: '#/components/schemas/DiagramDocument'
+    RenameProjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: New project name; trimmed. Blank leaves the name unchanged.
+    SaveDocumentRequest:
+      type: object
+      required: [document, revision]
+      properties:
+        document:
+          $ref: '#/components/schemas/DiagramDocument'
+        revision:
+          type: integer
+          minimum: 0
+          description: |
+            The revision being written. Must be greater than the project's current
+            revision; the first successful save is 1. Equal or lower values are
+            rejected with 409.
+    DiagramDocument:
+      type: object
+      description: Versioned, editable diagram document.
+      required: [schemaVersion, nodes, edges, viewport, settings]
+      additionalProperties: false
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+          description: Document schema version. Breaking changes require a new version.
+        nodes:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/DiagramNode'
+        edges:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/Edge'
+        viewport:
+          $ref: '#/components/schemas/Viewport'
+        settings:
+          $ref: '#/components/schemas/Settings'
+    DiagramNode:
+      type: object
+      required: [id, type, position, data]
+      additionalProperties: true
+      properties:
+        id:
+          type: string
+          description: Unique across all nodes and edges in the document.
+        type:
+          type: string
+          const: workspace
+        position:
+          $ref: '#/components/schemas/Point'
+        width:
+          type: number
+          exclusiveMinimum: 0
+          description: Node width in canvas units. Defaults to 160 when omitted.
+        height:
+          type: number
+          exclusiveMinimum: 0
+          description: Node height in canvas units. Defaults to 94 when omitted.
+        data:
+          $ref: '#/components/schemas/ShapeData'
+    ShapeData:
+      type: object
+      required: [label, subtitle, kind, tone, fontSize, bold]
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          maxLength: 1000
+        subtitle:
+          type: string
+          maxLength: 1000
+          description: Secondary text; may contain newlines.
+        kind:
+          $ref: '#/components/schemas/ComponentKind'
+        tone:
+          $ref: '#/components/schemas/Tone'
+        fontSize:
+          type: number
+          minimum: 8
+          maximum: 72
+        bold:
+          type: boolean
+    Edge:
+      type: object
+      required: [id, source, target]
+      additionalProperties: true
+      properties:
+        id:
+          type: string
+          description: Unique across all nodes and edges in the document.
+        source:
+          type: string
+          description: ID of an existing source node.
+        target:
+          type: string
+          description: ID of an existing target node.
+        type:
+          type: string
+          description: React Flow edge type.
+          examples: [smoothstep, straight, default]
+        label:
+          type: string
+        markerEnd:
+          oneOf:
+            - type: string
+            - $ref: '#/components/schemas/EdgeMarker'
+          description: Arrowhead configuration; the editor writes the object form.
+    EdgeMarker:
+      type: object
+      required: [type]
+      additionalProperties: true
+      properties:
+        type:
+          type: string
+          enum: [arrow, arrowclosed]
+        color:
+          type: string
+        width:
+          type: number
+        height:
+          type: number
+        orient:
+          type: string
+    Point:
+      type: object
+      required: [x, y]
+      properties:
+        x:
+          type: number
+          description: Finite X coordinate.
+        y:
+          type: number
+          description: Finite Y coordinate.
+    Viewport:
+      type: object
+      required: [x, y, zoom]
+      additionalProperties: false
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+        zoom:
+          type: number
+          minimum: 0.1
+          maximum: 4
+    Settings:
+      type: object
+      required: [gridVisible, snapToGrid]
+      additionalProperties: false
+      properties:
+        gridVisible:
+          type: boolean
+        snapToGrid:
+          type: boolean
+    ComponentKind:
+      type: string
+      description: Shape kind from the data-driven component registry.
+      enum:
+        - rectangle
+        - rounded
+        - circle
+        - diamond
+        - database
+        - client
+        - browser
+        - server
+        - gateway
+        - service
+        - cache
+        - queue
+        - cloud
+        - text
+        - note
+        - entity
+    Tone:
+      type: string
+      description: Fill color token.
+      enum: [mint, blue, amber, rose, plain]
+    ErrorResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Human-readable error suitable for display in a toast.
+        code:
+          type: string
+          description: Stable machine-readable error code.
+          examples: [invalid_document, not_found, revision_conflict]

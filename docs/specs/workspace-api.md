@@ -20,6 +20,8 @@ interface WorkspaceApi {
 
 ## Intended HTTP contract
 
+The machine-readable contract for these endpoints (methods, bodies, responses, auth) is [`openapi.yaml`](../../openapi.yaml) at the repository root.
+
 | Operation | Method | Path |
 | --- | --- | --- |
 | List projects | GET | `/api/v1/projects` |
