@@ -1,4 +1,4 @@
-import type { DiagramDocument, Project } from './model';
+import { newId, type DiagramDocument, type Project } from './model';
 import type { Transaction, WorkspaceApi } from './mock-api';
 
 const env = import.meta.env;
@@ -166,7 +166,7 @@ export class HttpWorkspaceApi implements WorkspaceApi {
     revision?: number,
   ): void {
     this.transactions.unshift({
-      id: crypto.randomUUID(),
+      id: newId(),
       method,
       path: `/api/v1${path}`,
       status,
