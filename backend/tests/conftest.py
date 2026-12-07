@@ -1,0 +1,41 @@
+"""Shared pytest fixtures."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.seed import DEMO_EMAIL, DEMO_PASSWORD, seed_store
+from app.store import store
+
+
+@pytest.fixture(autouse=True)
+def fresh_store() -> Iterator[None]:
+    store.clear()
+    seed_store(store)
+    yield
+    store.clear()
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def demo_token(client: TestClient) -> str:
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["access_token"]
+
+
+@pytest.fixture
+def auth_headers(demo_token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {demo_token}"}
