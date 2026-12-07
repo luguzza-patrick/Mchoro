@@ -16,8 +16,10 @@ info:
 
     **All endpoints below require authentication.** Send
     `Authorization: Bearer <JWT>` (a Supabase/Lovable Cloud access token). Requests
-    without a valid token receive `401`. The app has no login screen yet and the
-    mock adapter sends no credentials; when the adapter is replaced, the client
+    without a valid token receive `401`. Projects are scoped to the authenticated
+    user's personal workspace; clients never send an owner ID and must not be able
+    to read or mutate another user's projects. The app has no login screen yet and
+    the mock adapter sends no credentials; when the adapter is replaced, the client
     must attach the bearer token (e.g. via the Supabase auth middleware referenced
     in `frontend/src/start.ts`). There are no public API endpoints in v1.
 
@@ -307,7 +309,7 @@ components:
           $ref: '#/components/schemas/DiagramDocument'
         revision:
           type: integer
-          minimum: 0
+          minimum: 1
           description: |
             The revision being written. Must be greater than the project's current
             revision; the first successful save is 1. Equal or lower values are
