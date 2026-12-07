@@ -11,7 +11,7 @@ restarts.
 ```sh
 cd backend
 make sync   # uv sync
-make dev    # uvicorn with autoreload on http://127.0.0.1:8000
+make dev    # uvicorn with autoreload on http://127.0.0.1:8091
 ```
 
 `make help` lists every target. If `uv` is not on your `PATH`, the Makefile
@@ -19,7 +19,7 @@ falls back to `~/.local/bin/uv`; override with `make UV=/path/to/uv ...`.
 Use `make run` for a non-reloading server, `make PORT=9000 dev` to change ports,
 and `make test` to run the suite.
 
-Interactive API docs: <http://127.0.0.1:8000/docs>
+Interactive API docs: <http://127.0.0.1:8091/docs>
 
 ## Demo account
 
@@ -36,12 +36,12 @@ Passwords are hashed with Argon2. Log in to receive a JWT bearer token, then sen
 it on every project endpoint:
 
 ```sh
-TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
+TOKEN=$(curl -s -X POST http://localhost:8091/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"demo@reportify.dev","password":"demo1234"}' \
   | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/projects
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8091/api/v1/projects
 ```
 
 Set `REPORTIFY_SECRET_KEY` in the environment to replace the development JWT

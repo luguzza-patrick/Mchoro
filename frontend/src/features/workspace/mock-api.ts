@@ -1,7 +1,7 @@
 import { type Project, type DiagramDocument, validateDocument } from './model';
 import { seedProjects } from './templates';
 export type Transaction = { id:string; method:string; path:string; status:number; timestamp:string; revision?:number };
-export interface WorkspaceApi { list():Promise<Project[]>; get(id:string):Promise<Project>; create(name:string,document:DiagramDocument):Promise<Project>; rename(id:string,name:string):Promise<Project>; duplicate(id:string):Promise<Project>; delete(id:string):Promise<void>; save(id:string,document:DiagramDocument,revision:number):Promise<Project> }
+export interface WorkspaceApi { list():Promise<Project[]>; get(id:string):Promise<Project>; create(name:string,document:DiagramDocument):Promise<Project>; rename(id:string,name:string):Promise<Project>; duplicate(id:string):Promise<Project>; delete(id:string):Promise<void>; save(id:string,document:DiagramDocument,revision:number):Promise<Project>; restore():void; readonly transactions:Transaction[] }
 const KEY='visual-workspace-demo-v1';
 export class MockWorkspaceApi implements WorkspaceApi {
  private projects:Project[]; readonly transactions:Transaction[]=[];

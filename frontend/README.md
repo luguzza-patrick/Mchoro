@@ -26,3 +26,18 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Backend connection
+
+The workspace API adapter talks to the FastAPI backend on port **8091** by default
+(`http://127.0.0.1:8091/api/v1`). Start it in a second terminal:
+
+```sh
+cd ../backend
+make dev
+```
+
+The adapter signs in the seeded demo account automatically until a login screen
+exists. Override the connection with `VITE_API_BASE_URL`, or set
+`VITE_USE_MOCK_API=true` to use the browser-only mock. See
+[`.env.example`](./.env.example).

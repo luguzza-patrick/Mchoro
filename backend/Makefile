@@ -1,6 +1,6 @@
 UV ?= $(shell command -v uv 2>/dev/null || echo $(HOME)/.local/bin/uv)
 HOST ?= 127.0.0.1
-PORT ?= 8000
+PORT ?= 8091
 
 .DEFAULT_GOAL := help
 .PHONY: help sync install lock run dev test test-verbose health clean
