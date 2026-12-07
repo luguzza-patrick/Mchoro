@@ -10,11 +10,16 @@ restarts.
 
 ```sh
 cd backend
-uv sync
-uv run uvicorn app.main:app --reload --port 8000
+make sync   # uv sync
+make dev    # uvicorn with autoreload on http://127.0.0.1:8000
 ```
 
-Interactive API docs: <http://localhost:8000/docs>
+`make help` lists every target. If `uv` is not on your `PATH`, the Makefile
+falls back to `~/.local/bin/uv`; override with `make UV=/path/to/uv ...`.
+Use `make run` for a non-reloading server, `make PORT=9000 dev` to change ports,
+and `make test` to run the suite.
+
+Interactive API docs: <http://127.0.0.1:8000/docs>
 
 ## Demo account
 
