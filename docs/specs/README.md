@@ -10,13 +10,13 @@ These documents describe the current implemented behaviour. When code and spec d
 | [data-model.md](data-model.md) | Project and `DiagramDocument` schema, validation rules, component registry, templates |
 | [editor.md](editor.md) | Canvas editor UI, tools, selection, history, autosave, keyboard shortcuts |
 | [dashboard.md](dashboard.md) | Project dashboard, search, create/rename/duplicate/delete, previews |
-| [workspace-api.md](workspace-api.md) | `WorkspaceApi` boundary, mock transactions, persistence, revision conflicts |
+| [workspace-api.md](workspace-api.md) | `WorkspaceApi` boundary, backend client, request logging, revision conflicts |
 | [import-export.md](import-export.md) | JSON/PNG/SVG export and JSON import rules |
 | [quality-and-runtime.md](quality-and-runtime.md) | Rendering/SSR constraints, runtime behaviour, tests and commands |
 
 ## Status
 
-Frontend-only. There is no real backend, authentication, or authorization. All project data is simulated in the browser by a typed mock adapter (see [workspace-api.md](workspace-api.md)). The real service is expected to implement the same operations and document schema.
+The frontend talks to the real FastAPI backend through `HttpWorkspaceApi` (see [workspace-api.md](workspace-api.md)). Requests are authenticated with a bearer token from the seeded demo account; there is no login screen yet. `MockWorkspaceApi` remains only as a test double. Project data is persisted by the backend, with optimistic concurrency on document saves.
 
 ## Source layout
 
@@ -25,7 +25,9 @@ frontend/
   src/routes/                 TanStack Start file-based routes (/ and /projects)
   src/features/workspace/
     model.ts                  Document schema, types, validation, factories
-    mock-api.ts               WorkspaceApi interface + browser mock adapter
+    api.ts                    Exports the real HttpWorkspaceApi singleton
+    http-api.ts               HTTP client for the FastAPI backend
+    mock-api.ts               WorkspaceApi interface + test-double mock adapter
     templates.ts              Starter templates and seed projects
     library.ts                Component registry and icons
     editor.tsx                Canvas editor (dynamically imported, client only)

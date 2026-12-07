@@ -39,7 +39,8 @@ Existing coverage (`src/test/`):
 | Test | Asserts |
 | --- | --- |
 | `workspace.test.ts` — documents | Templates validate at schema version 1; duplicate object IDs rejected; edges to missing nodes rejected; unsupported node types rejected. |
-| `workspace.test.ts` — transactions | Create → save → reopen preserves nodes/edges and logs a PUT with the revision; stale revisions are rejected without overwriting newer saves; duplicate is a deep copy and delete works. |
+| `workspace.test.ts` — transactions | Mock test double: create → save → reopen preserves nodes/edges and logs a PUT with the revision; stale revisions are rejected without overwriting newer saves; duplicate is a deep copy and delete works. |
+| `http-api.test.ts` | The real client logs in the demo user, calls the backend base URL, sends the bearer token, handlers saves, records transactions, and surfaces conflict messages. |
 | `app-routing.test.tsx` | `/` matches a real page route rather than falling back to not-found (matched without loaders). |
 
 ## Definition of done for frontend changes
@@ -47,5 +48,5 @@ Existing coverage (`src/test/`):
 1. `bun run lint`, `bun run test`, and `bun run build` pass.
 2. Schema changes update `model.ts`, `documentSchema`, tests, and these specs; bump `schemaVersion` for breaking changes.
 3. New UI is keyboard reachable, labelled, and responsive down to the mobile breakpoint.
-4. Mock behaviour matches the documented `WorkspaceApi` semantics, or the docs are updated with the change.
-5. Folder-level rules in `frontend/AGENTS.md` are respected (canvas behind `ClientOnly`, mock persistence isolated to the adapter, versioned documents, data-driven registry).
+4. `WorkspaceApi` behaviour (real client and mock test double) matches these specs, or the docs are updated with the change.
+5. Folder-level rules in `frontend/AGENTS.md` are respected (canvas behind `ClientOnly`, persistence isolated behind the adapter, versioned documents, data-driven registry).

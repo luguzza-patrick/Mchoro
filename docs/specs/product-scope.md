@@ -4,11 +4,11 @@
 
 Visual Workspace is a canvas-first diagramming app for system architecture, flowcharts, and database schemas. Users build diagrams from a component library, connect and label shapes, and keep projects in a personal workspace.
 
-The frontend is complete and runs against a browser-side mock backend. The mock exists so the product can be demonstrated and the backend contract can be agreed before a real service is written.
+The frontend runs against the real FastAPI backend in [`backend/`](../../backend). Requests use the documented `/api/v1` contract; a typed mock adapter remains available as a test double.
 
 ## Users and entry points
 
-A single personal workspace is assumed; there is no account system.
+A single seeded demo workspace is assumed; there is no login or account-management UI yet.
 
 | Route | Screen | Purpose |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Both screens are client-only and lazily loaded (the canvas never renders during 
 - Pan, zoom (10%–400%), minimap, grid, and 10 px snapping.
 - Undo/redo, copy/paste, duplicate, delete.
 - Three starter templates: system architecture, approval workflow, database schema.
-- Project CRUD with simulated transactions, debounced autosave, and browser recovery.
+- Server-backed project CRUD with debounced autosave, revision conflicts, and an in-app request log.
 - Import a diagram from JSON; export JSON, PNG, or SVG.
 
 ## Stack
@@ -44,7 +44,7 @@ Both screens are client-only and lazily loaded (the canvas never renders during 
 
 ## Non-goals (not implemented)
 
-Real login or authorization, server persistence, collaboration or presence, AI features, grouping, advanced layer management, freehand drawing, asset upload, comprehensive UML/ERP symbol sets, and a hosted OpenAPI server. There are no autosave guarantees across devices; recovery is local to one browser.
+A login/registration screen, user management or authorization UI, collaboration or presence, AI features, grouping, advanced layer management, freehand drawing, asset upload, comprehensive UML/ERP symbol sets, and a hosted OpenAPI server.
 
 ## Meta and accessibility
 

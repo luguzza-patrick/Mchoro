@@ -1,6 +1,12 @@
 # Workspace API boundary
 
-`frontend/src/features/workspace/mock-api.ts` defines the typed seam between UI and persistence. The owner's real service replaces the adapter; UI code must not depend on mock internals.
+`frontend/src/features/workspace/mock-api.ts` defines the typed `WorkspaceApi`
+seam between UI and persistence. UI code only imports the `workspaceApi`
+singleton from `frontend/src/features/workspace/api.ts`; it does not depend on a
+specific adapter.
+
+The app uses the real backend through `HttpWorkspaceApi`. `MockWorkspaceApi`
+remains in the tree as a test double and is not selected at runtime.
 
 ## Interface
 
@@ -13,17 +19,24 @@ interface WorkspaceApi {
   duplicate(id: string): Promise<Project>;
   delete(id: string): Promise<void>;
   save(id: string, document: DiagramDocument, revision: number): Promise<Project>;
+  restore(): void;
+  readonly transactions: Transaction[];
 }
 ```
 
-`mockApi` is the exported singleton currently used by the editor and dashboard. Replace that instance with an HTTP implementation without changing callers.
+`api.ts` exports `new HttpWorkspaceApi()` as `workspaceApi`. The editor and
+dashboard import that singleton. Swapping implementations does not change
+callers.
 
-## Intended HTTP contract
+## HTTP contract
 
-The machine-readable contract for these endpoints (methods, bodies, responses, auth) is [`openapi.yaml`](../../openapi.yaml) at the repository root.
+The machine-readable contract for these endpoints (methods, bodies, responses,
+auth) is [`openapi.yaml`](../../openapi.yaml) at the repository root. The FastAPI
+implementation lives in [`backend/`](../../backend).
 
 | Operation | Method | Path |
 | --- | --- | --- |
+| Log in | POST | `/api/v1/auth/login` |
 | List projects | GET | `/api/v1/projects` |
 | Open project | GET | `/api/v1/projects/{id}` |
 | Create | POST | `/api/v1/projects` |
@@ -32,40 +45,45 @@ The machine-readable contract for these endpoints (methods, bodies, responses, a
 | Duplicate | POST | `/api/v1/projects/{id}/duplicate` |
 | Delete | DELETE | `/api/v1/projects/{id}` |
 
-Request/response bodies should carry the `Project` / `DiagramDocument` shapes from [data-model.md](data-model.md). The backend must validate the document schema and enforce the same invariants.
+Request/response bodies carry the `Project` / `DiagramDocument` shapes from
+[data-model.md](data-model.md). The backend validates the document schema and
+enforces the same invariants.
 
-## Mock behaviour
+## Real client behaviour
 
-### Transactions
+- Base URL defaults to `http://127.0.0.1:8091/api/v1`; override with
+  `VITE_API_BASE_URL`.
+- The client signs in the seeded demo account with `VITE_DEMO_EMAIL` /
+  `VITE_DEMO_PASSWORD`, caches the bearer token in memory, de-duplicates
+  concurrent logins, and retries a request once after a `401`.
+- Every request is recorded in `transactions` as
+  `{ id, method, path, status, timestamp, revision? }` for the in-app API log.
+- `restore()` is a no-op: the server is the source of truth and no browser
+  recovery cache is read.
+- Network failures and non-2xx responses throw an `Error` whose message comes
+  from the API's `{ message }` response when available.
 
-Every method records a transaction: `{ id, method, path, status, timestamp, revision? }` with the path prefixed by `/api/v1`. Records are newest-first and each simulated call adds ~150 ms latency. Status is always `200` in the mock, including calls that subsequently reject (e.g. save conflicts). The editor's "Mock API" modal displays this log.
+## Mock behaviour (test double)
 
-### Persistence and recovery
+`MockWorkspaceApi` simulates the same operations for tests:
 
-- Storage key: `visual-workspace-demo-v1` in `localStorage`.
-- Persistence happens after mutating calls (create, rename, save, delete); `duplicate` persists via `create`.
-- `restore()` is called on editor and dashboard mount. It only accepts a JSON array of objects with string `id`, string `name`, numeric `revision`, and a document that passes `validateDocument`. If anything is malformed, the whole recovery payload is discarded and the in-memory seed set is kept; damaged data is never partially applied.
-- Storage access is guarded for non-browser contexts. There is no server persistence, cookie, or auth.
-
-### Semantics
-
-- `create` trims the name and falls back to "Untitled diagram" when blank; the document is validated before storing; `revision` starts at `0`; the new project is placed first.
-- `get`/`find` throw `Project not found.` for unknown IDs.
-- `rename` trims; blank input keeps the existing name; updates `updatedAt`.
-- `duplicate` performs `create("<name> (copy)", deep copy of document)`, so copies share no mutable document state.
-- `delete` records the transaction and removes the project; deleting a missing ID is a no-op.
-- `save` validates the document, then rejects when `revision <= project.revision` with `Save conflict: a newer revision already exists.` On success it stores a deep copy, sets `revision`, and updates `updatedAt`.
+- Every method records a transaction with the path prefixed by `/api/v1`.
+  Records are newest-first and each simulated call adds ~150 ms latency.
+- Browser recovery uses storage key `visual-workspace-demo-v1` in
+  `localStorage`. It is only used when this adapter is constructed directly in
+  tests.
+- `create` trims the name and falls back to "Untitled diagram" when blank;
+  `revision` starts at `0`.
+- `duplicate` performs `create("<name> (copy)", deep copy of document)`, so
+  copies share no mutable document state.
+- `save` rejects when `revision <= project.revision` with
+  `Save conflict: a newer revision already exists.`; `delete` on a missing ID is
+  a no-op.
 - All reads return deep copies, so callers cannot mutate stored state.
 
-### Concurrency expectations
+## Concurrency expectations
 
-The mock serializes saves in the editor (one in-flight save chained to the next) and debounces edits by 700 ms. The revision check is deliberately simple; a real backend should implement optimistic concurrency keyed on the revision read by the client and return a conflict response for stale writes. Multi-client editing is not supported.
-
-## Extending
-
-When implementing the real service:
-
-1. Implement `WorkspaceApi` against the HTTP endpoints above.
-2. Re-export it as `mockApi` (or migrate callers to a provider).
-3. Keep document validation on the server; never trust client payloads.
-4. Remove browser recovery or keep it strictly as an offline cache; do not treat it as a source of truth.
+The editor serializes saves (one in-flight save chained to the next) and
+debounces edits by 700 ms. The backend implements optimistic concurrency keyed on
+the revision read by the client and returns `409` for stale writes. Multi-client
+editing is not supported.

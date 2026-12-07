@@ -1,13 +1,23 @@
 # Backend integration boundary
 
-This delivery is frontend-only. There is no real backend, authentication, or authorization. MockWorkspaceApi implements WorkspaceApi and simulates transactions against the intended `/api/v1` paths. Browser storage provides demo recovery; no requests are sent to a server.
+The frontend uses the real FastAPI backend. `HttpWorkspaceApi` implements
+`WorkspaceApi` against the `/api/v1` routes and is exported as the app-wide
+`workspaceApi` singleton from `src/features/workspace/api.ts`. All project CRUD
+and document saves go through this boundary.
 
-## Replace the adapter
+`MockWorkspaceApi` still implements the same interface, but only as a test double
+for unit tests. The application never selects it at runtime.
 
-Implement WorkspaceApi using your HTTP service, then replace the exported `mockApi` instance. All project CRUD and saves pass through this boundary. The canvas uses `DiagramDocument` with schemaVersion 1, node IDs, attached edges, viewport and settings. Validate this schema on your backend as well as in the frontend.
+## Connection
+
+The default base URL is `http://127.0.0.1:8091/api/v1`. Override it with
+`VITE_API_BASE_URL`. Until a login screen exists, the client signs in the seeded
+demo account using `VITE_DEMO_EMAIL` / `VITE_DEMO_PASSWORD` and retries once on a
+`401`.
 
 | Operation | Method | Path |
 | --- | --- | --- |
+| Log in | POST | /api/v1/auth/login |
 | List projects | GET | /api/v1/projects |
 | Open project | GET | /api/v1/projects/{id} |
 | Create | POST | /api/v1/projects |
@@ -16,10 +26,28 @@ Implement WorkspaceApi using your HTTP service, then replace the exported `mockA
 | Duplicate | POST | /api/v1/projects/{id}/duplicate |
 | Delete | DELETE | /api/v1/projects/{id} |
 
-The mock duplicate currently creates a deep copy through the create transaction. Save revisions increase monotonically and stale revisions are rejected. Add server-side optimistic concurrency based on the version read by a client for real multi-client access. The browser serializes saves and debounces changes by 700 ms.
+The backend is the source of truth. `HttpWorkspaceApi.restore()` is a no-op and
+there is no browser recovery cache in the real client.
+
+## Data and concurrency
+
+The client sends `DiagramDocument` with schemaVersion 1, node IDs, attached
+edges, viewport and settings. The backend validates this schema, including unique
+IDs and edges that reference existing nodes.
+
+Saves carry a monotonically increasing revision. The backend rejects stale
+writes with `409` and the editor surfaces the conflict. The browser serializes
+saves and debounces changes by 700 ms.
 
 ## Scope and follow-up
 
-Implemented: React Flow 12 (MIT), structured editable templates, searchable library, drag/drop, connections, resizing, labels, fill, font weight/size, selection, copy/paste, duplication, deletion, undo/redo, pan/zoom, grid/snap, mock project CRUD, browser recovery and JSON/PNG/SVG export.
+Implemented: React Flow 12 (MIT), structured editable templates, searchable
+library, drag/drop, connections, resizing, labels, fill, font weight/size,
+selection, copy/paste, duplication, deletion, undo/redo, pan/zoom, grid/snap,
+real project CRUD and saves, demo login, JSON/PNG/SVG export, and an in-app API
+request log.
 
-Not implemented: real login, authorization, real server persistence, collaboration, AI, grouping, advanced layers, freehand, asset upload, comprehensive UML/ERP libraries, or an operational OpenAPI server. Generate your OpenAPI 3.1 contract from your backend when you implement it. Image export captures the current canvas viewport; JSON retains all structured objects.
+Not implemented: a login screen, user management, authorization UI,
+collaboration, AI, grouping, advanced layers, freehand, asset upload, or
+comprehensive UML/ERP libraries. Image export captures the current canvas
+viewport; JSON retains all structured objects.

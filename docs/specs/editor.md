@@ -9,14 +9,14 @@
 - **Left panel** — searchable component library grouped by category with collapsible sections; each item is clickable and draggable.
 - **Canvas** — React Flow with a project title overlay, minimap (145×90, pannable/zoomable), background grid, and zoom controls (−, percentage, +, fit-to-screen).
 - **Right panel** — properties inspector for the selected node, edge, or canvas settings.
-- **Footer** — object/connection counts, snap state, and a "Mock API" button showing save status that opens the transaction log.
+- **Footer** — object/connection counts, snap state, and an "API" button showing save status that opens the request log.
 
 Panels are responsive: below the mobile breakpoint they collapse and are reopened from the toolbar; the component library is hidden by default on mobile.
 
 ## Loading and project binding
 
-1. Call `mockApi.restore()` to load browser recovery if present.
-2. Resolve the project: if `?project` is present it is fetched (an unknown ID surfaces an error); otherwise use the first project, or create "Untitled diagram" with an empty document when none exist.
+1. Call `workspaceApi.restore()` (a no-op for the real client; the server is the source of truth).
+2. Resolve the project through the backend: if `?project` is present it is fetched (an unknown ID surfaces an error); otherwise use the first project, or create "Untitled diagram" with an empty document when none exist.
 3. Load `document` and `revision` from the project.
 4. If `revision > 0`, restore the saved viewport; otherwise `fitView` with 0.22 padding.
 
@@ -83,15 +83,15 @@ React Flow's built-in delete key is disabled so the app controls deletion.
 
 - Any document change (including selection and viewport changes) marks the status "Unsaved changes" and schedules a save after **700 ms** of inactivity.
 - Saves are serialized: each waits for the previous save to settle; a failure does not block later saves.
-- Each save increments a local revision counter and records `PUT /api/v1/projects/{id}/document` in the transaction log.
-- Status transitions: `Loading` → `Saved locally` / `Unsaved changes` → `Saving...` → `Saved locally` or `Save failed` (with a toast).
+- Each save increments a local revision counter and sends `PUT /api/v1/projects/{id}/document` to the backend, recording the request in the transaction log.
+- Status transitions: `Saved` / `Unsaved changes` → `Saving...` → `Saved` or `Save failed` (with a toast).
 - Only the latest save updates the status; earlier resolutions are ignored.
 - Ctrl/Cmd+S bypasses the debounce.
-- Autosave is demo persistence in the browser. It is not a server guarantee and does not sync across devices.
+- The backend rejects stale revisions with `409`; the failed save surfaces a toast.
 
 ## Modals
 
 - **New diagram** — name field (default "Untitled diagram"), creates a blank project and navigates with `?project=<id>` via history replacement.
 - **Starter templates** — list of templates; choosing one creates a project pre-filled with that template and fits the view.
 - **Export** — JSON, PNG, SVG (see [import-export.md](import-export.md)).
-- **Mock transactions** — newest-first list of simulated requests (`method`, `/api/v1` path, status), scrollable.
+- **API requests** — newest-first list of backend requests (`method`, `/api/v1` path, status), scrollable.

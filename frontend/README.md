@@ -45,6 +45,5 @@ make dev
 ```
 
 The adapter signs in the seeded demo account automatically until a login screen
-exists. Override the connection with `VITE_API_BASE_URL`, or set
-`VITE_USE_MOCK_API=true` to use the browser-only mock. See
+exists. Override the connection with `VITE_API_BASE_URL`. See
 [`.env.example`](./.env.example).

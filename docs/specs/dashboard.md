@@ -8,8 +8,8 @@ The dashboard is the personal workspace: it lists diagrams, offers starter templ
 
 ## Data loading
 
-- On mount, call `mockApi.restore()` then `mockApi.list()`.
-- Projects are shown most-recently-created first (the mock unshifts new projects; `updatedAt` is displayed but not used for sorting).
+- On mount, call `workspaceApi.restore()` then `workspaceApi.list()`. The real client reads from the backend; `restore()` is a no-op.
+- Projects are shown in the order returned by the backend (newest first; `updatedAt` is displayed but not used for sorting).
 - Errors surface as toasts.
 
 ## Layout
@@ -42,7 +42,7 @@ Each card shows:
 
 ## Empty state
 
-When there are no projects, the grid is replaced by "Your first diagram starts here" with a New diagram button. (The mock seeds three projects by default, so this appears only after deleting everything or with an empty seed set.)
+When there are no projects, the grid is replaced by "Your first diagram starts here" with a New diagram button. (The backend seeds three demo projects, so this appears only after deleting everything.)
 
 ## Accessibility
 
