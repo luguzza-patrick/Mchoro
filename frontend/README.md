@@ -27,6 +27,13 @@ npm i
 npm run dev
 ```
 
+## Ports
+
+| Service | URL | Port |
+| --- | --- | --- |
+| Frontend (Vite dev server) | <http://localhost:8080> | 8080 |
+| Backend (FastAPI) | <http://127.0.0.1:8091> | 8091 |
+
 ## Backend connection
 
 The workspace API adapter talks to the FastAPI backend on port **8091** by default
