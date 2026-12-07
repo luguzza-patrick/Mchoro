@@ -1,0 +1,5 @@
+import { toPng, toSvg } from 'html-to-image';
+import type { DiagramDocument } from './model';
+export function download(url:string,name:string) { const a=document.createElement('a');a.href=url;a.download=name;a.click(); }
+export function exportJson(doc:DiagramDocument,name:string) { const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));download(url,`${name}.json`);URL.revokeObjectURL(url); }
+export async function exportImage(format:'png'|'svg',name:string) { const element=document.querySelector<HTMLElement>('.react-flow__viewport');if(!element)throw new Error('Canvas is not ready.'); const options={filter:(node:HTMLElement)=>!node.classList?.contains('react-flow__handle')&&!node.classList?.contains('react-flow__resize-control'),backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim(),pixelRatio:2};const url=await(format==='png'?toPng(element,options):toSvg(element,options));download(url,`${name}.${format}`); }

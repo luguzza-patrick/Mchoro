@@ -1,0 +1,4 @@
+import { Handle, Position, NodeResizer, type NodeProps } from '@xyflow/react';
+import type { DiagramNode } from './model';
+import { componentIcon } from './library';
+export function WorkspaceNode({data,selected}:NodeProps<DiagramNode>) { const Icon=componentIcon(data.kind);return <><NodeResizer isVisible={selected} minWidth={100} minHeight={60}/><Handle type="target" position={Position.Left} id="left"/><Handle type="source" position={Position.Right} id="right"/><Handle type="target" position={Position.Top} id="top"/><Handle type="source" position={Position.Bottom} id="bottom"/><div className={`diagram-node node-${data.tone} node-${data.kind} ${selected?'selected':''}`}><Icon/><span className="node-title" style={{fontSize:data.fontSize,fontWeight:data.bold?600:400}}>{data.label}</span>{data.subtitle&&<span className="node-subtitle whitespace-pre-line">{data.subtitle}</span>}</div></>; }
