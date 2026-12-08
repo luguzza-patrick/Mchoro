@@ -1,0 +1,9 @@
+# Local environment files (secrets). `.env.example` is committed instead.
+.env
+.env.local
+.env.*.local
+
+# Local SQLite databases (the backend keeps its own copy of these rules).
+*.db
+*.db-shm
+*.db-wal

@@ -30,8 +30,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     REPORTIFY_STATIC_DIR=/app/static \
-    REPORTIFY_DATABASE_URL=sqlite:////data/reportify.db \
     PATH="/app/.venv/bin:$PATH"
+
+# The default database is SQLite on the /data volume. Override this at runtime
+# to use PostgreSQL without rebuilding — the psycopg driver ships in the image:
+#   -e REPORTIFY_DATABASE_URL=postgresql+psycopg://user:secret@host:5432/reportify
+ENV REPORTIFY_DATABASE_URL=sqlite:////data/reportify.db
 
 WORKDIR /app
 
@@ -42,6 +46,9 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/app ./app
 COPY --from=frontend-build /app/frontend/.output/public ./static
 
+# /data is the only writable state in the image. It holds the SQLite database,
+# so it MUST be a volume: rebuilding or replacing the container then keeps every
+# account and project. `docker compose` mounts the named volume "reportify-data".
 RUN useradd --create-home --uid 10001 app \
     && mkdir -p /data \
     && chown -R app:app /data

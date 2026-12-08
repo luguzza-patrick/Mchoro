@@ -37,14 +37,30 @@ export REPORTIFY_DATABASE_URL=sqlite:///./reportify.db
 make dev
 ```
 
+The SQLite file always exists on first start: if its directory is missing (for
+example a fresh container volume or a nested path), it is created automatically.
+`make db-init` does the same without starting the server, and `make db-reset`
+removes the local file so the next start re-seeds it. The default database file
+(`backend/reportify.db`) is git-ignored.
+
 Tables are created automatically on startup, and the demo account is only
-seeded when it does not already exist. The default database file
-(`backend/reportify.db`) is git-ignored; delete it to reset local data.
+seeded when it does not already exist, so restarts keep existing data. The
+`psycopg` driver is a regular dependency, so switching to PostgreSQL only means
+changing the URL:
+
+```sh
+export REPORTIFY_DATABASE_URL=postgresql+psycopg://user:secret@localhost:5432/reportify
+make dev
+```
 
 The store uses portable SQLAlchemy constructs and a dialect-neutral schema, so
-adding another database does not require application changes. To use
-PostgreSQL, install a driver (`uv add "psycopg[binary]"`) and point the variable
-at the database as shown above. Drivers for other databases work the same way.
+the application code is identical for both. In Docker, SQLite lives on the
+`reportify-data` volume (or PostgreSQL on its own volume); see the root
+[`README.md`](../README.md#docker) for the Compose setup and backups.
+
+Schema changes are the one thing `create_all()` cannot do: it creates missing
+tables but never alters existing ones, so an existing database with data needs
+a migration when `app/db_models.py` changes.
 
 ## Demo account
 

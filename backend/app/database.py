@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
@@ -45,6 +46,15 @@ def create_db_engine(url: str) -> Engine:
             # In-memory SQLite otherwise hands every connection its own empty
             # database. A static pool keeps one shared connection.
             options["poolclass"] = StaticPool
+        else:
+            # SQLite refuses to create a file inside a missing directory, which
+            # makes a fresh Docker volume or a nested local path fail on first
+            # start. Creating the parent here keeps "the DB is always there"
+            # true for every configured location.
+            db_path = Path(parsed.database).expanduser()
+            if not db_path.is_absolute():
+                db_path = Path.cwd() / db_path
+            db_path.parent.mkdir(parents=True, exist_ok=True)
 
     return create_engine(url, **options)
 

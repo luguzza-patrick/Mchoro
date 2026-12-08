@@ -45,15 +45,77 @@ The root [`Dockerfile`](./Dockerfile) builds the frontend with Node, then copies
 the static build into a Python image where FastAPI serves both the API and the
 app on port **8091**.
 
+### SQLite with persistent data (default)
+
+Use Compose so the database lives on a named volume instead of inside the
+container:
+
+```sh
+docker compose up -d --build
+```
+
+The SQLite file is `/data/reportify.db` inside the container, backed by the
+volume `reportify-data`. Because of that:
+
+- rebuilding the image after code changes (`docker compose up -d --build`)
+  keeps every user and project;
+- stopping or recreating the container keeps them;
+- `docker compose down` removes the container but **keeps** the volume;
+- `docker compose down -v` deletes the volume and the data with it — avoid it
+  unless you want a clean reset.
+
+Open <http://localhost:8091>. The demo account (`demo@reportify.dev` /
+`demo1234`) is seeded only on the first start; later starts reuse the existing
+database.
+
+Set a real JWT secret in a local `.env` file (Compose reads it automatically):
+
+```env
+REPORTIFY_SECRET_KEY=replace-with-a-long-random-string
+```
+
+Back up and restore the volume:
+
+```sh
+# backup -> ./reportify-data.tgz
+docker run --rm -v reportify-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/reportify-data.tgz -C /data .
+
+# restore (replaces the current contents)
+docker run --rm -v reportify-data:/data -v "$PWD":/backup alpine \
+  sh -c 'rm -rf /data/* && tar xzf /backup/reportify-data.tgz -C /data'
+```
+
+### PostgreSQL instead of SQLite
+
+The image bundles the `psycopg` driver, so the same build runs on PostgreSQL
+with no Dockerfile or code change. Start it with the override file:
+
+```sh
+docker compose -f compose.yaml -f compose.postgres.yaml up -d --build
+```
+
+PostgreSQL keeps its data in the `reportify-postgres` volume. Credentials
+default to `reportify`/`reportify` and can be overridden with `POSTGRES_USER`,
+`POSTGRES_PASSWORD`, and `POSTGRES_DB`. Switching backends does not copy rows
+between them; export and re-import if you need that.
+
+### Plain `docker run`
+
 ```sh
 docker build -t reportify .
 docker run --rm -p 8091:8091 -v reportify-data:/data reportify
 ```
 
-Open <http://localhost:8091>. The image defaults to `VITE_API_BASE_URL=/api/v1`
-so the browser talks to the same origin; override it with
-`--build-arg VITE_API_BASE_URL=https://api.example.com/api/v1` if needed.
+The `-v reportify-data:/data` is what makes the data persistent — without it
+each container gets its own throwaway database. The image defaults to
+`VITE_API_BASE_URL=/api/v1`; override it with
+`--build-arg VITE_API_BASE_URL=https://api.example.com/api/v1` if needed, or
+point at another database with
+`-e REPORTIFY_DATABASE_URL=postgresql+psycopg://...`.
 
-SQLite data is stored in `/data` (`REPORTIFY_DATABASE_URL` can point elsewhere).
-Set `REPORTIFY_SECRET_KEY` at runtime to replace the development JWT secret.
+Tables are created automatically on startup. Note that `init_db()` only creates
+missing tables; it does not alter existing ones, so a change to
+`backend/app/db_models.py` needs a migration on a database that already holds
+data.
 

@@ -1,0 +1,39 @@
+# Reportify deployment with SQLite stored on a named Docker volume.
+#
+#   docker compose up -d --build
+#
+# The database lives in the volume "reportify-data" (/data inside the image),
+# so rebuilding the image, pulling new code, or recreating the container keeps
+# every account and project. Only `docker compose down -v` (or deleting the
+# volume by hand) removes the data.
+#
+# To run the same image against PostgreSQL instead, add the override file:
+#
+#   docker compose -f compose.yaml -f compose.postgres.yaml up -d --build
+
+name: reportify
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: /api/v1
+    image: reportify:local
+    ports:
+      - "${REPORTIFY_PORT:-8091}:8091"
+    environment:
+      # Default is SQLite on the persistent volume; override to point at
+      # PostgreSQL without rebuilding (the image ships the psycopg driver).
+      REPORTIFY_DATABASE_URL: ${REPORTIFY_DATABASE_URL:-sqlite:////data/reportify.db}
+      # Set a strong value in production, e.g. in a local .env file.
+      REPORTIFY_SECRET_KEY: ${REPORTIFY_SECRET_KEY:-reportify-dev-secret-change-me-please}
+    volumes:
+      - reportify-data:/data
+    restart: unless-stopped
+
+volumes:
+  reportify-data:
+    # Fixed name so backups and plain `docker run -v reportify-data:/data`
+    # target the same volume instead of a project-prefixed copy.
+    name: reportify-data
