@@ -2,9 +2,9 @@
 
 FastAPI implementation of the Visual Workspace API in [`openapi.yaml`](../openapi.yaml).
 
-The service keeps users and projects in an in-memory store and seeds three demo
-projects on startup. Data is intentionally ephemeral and resets when the process
-restarts.
+The service stores users and projects in a database through SQLAlchemy. It uses
+SQLite by default and seeds three demo projects when the database is empty.
+Data persists across restarts; remove the SQLite file to start over.
 
 ## Setup
 
@@ -20,6 +20,31 @@ Use `make run` for a non-reloading server, `make PORT=9000 dev` to change ports,
 and `make test` to run the suite.
 
 Interactive API docs: <http://127.0.0.1:8091/docs>
+
+## Database configuration
+
+The server connects to whatever `REPORTIFY_DATABASE_URL` points at. It accepts
+any SQLAlchemy URL and defaults to a SQLite file next to the backend:
+
+| Database | Example value |
+| --- | --- |
+| SQLite file (default) | `sqlite:///./reportify.db` |
+| SQLite in memory | `sqlite://` |
+| PostgreSQL | `postgresql+psycopg://user:secret@localhost:5432/reportify` |
+
+```sh
+export REPORTIFY_DATABASE_URL=sqlite:///./reportify.db
+make dev
+```
+
+Tables are created automatically on startup, and the demo account is only
+seeded when it does not already exist. The default database file
+(`backend/reportify.db`) is git-ignored; delete it to reset local data.
+
+The store uses portable SQLAlchemy constructs and a dialect-neutral schema, so
+adding another database does not require application changes. To use
+PostgreSQL, install a driver (`uv add "psycopg[binary]"`) and point the variable
+at the database as shown above. Drivers for other databases work the same way.
 
 ## Demo account
 
@@ -47,6 +72,20 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8091/api/v1/projects
 Set `REPORTIFY_SECRET_KEY` in the environment to replace the development JWT
 signing secret.
 
+## Serving the frontend build
+
+Point `REPORTIFY_STATIC_DIR` at a built frontend directory (the output of
+`npm run build:static` in `frontend/`, which writes `frontend/.output/public`)
+and the backend serves those files at `/`. Unknown app routes fall back to the
+generated SPA shell, while `/api/*` paths stay API requests.
+
+```sh
+REPORTIFY_STATIC_DIR=../frontend/.output/public make run
+```
+
+The Docker image sets this up automatically; see the root
+[`README.md`](../README.md#docker).
+
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | POST | `/api/v1/auth/register` | no | Create an account and receive a token |
@@ -67,9 +106,11 @@ Saves use optimistic concurrency and stale revisions return `409`.
 
 | Module | Responsibility |
 | --- | --- |
-| `app/main.py` | App assembly, CORS, exception handlers, startup seed |
+| `app/main.py` | App assembly, CORS, exception handlers, database init/seed |
 | `app/models.py` | Pydantic models mirroring the OpenAPI contract |
-| `app/store.py` | Thread-safe in-memory users/projects store |
+| `app/database.py` | Engine/session setup from `REPORTIFY_DATABASE_URL` |
+| `app/db_models.py` | SQLAlchemy tables for users and projects |
+| `app/store.py` | Database-backed users/projects store |
 | `app/auth.py` | Argon2 hashing, JWT issuing/decoding, bearer dependency |
 | `app/seed.py` | Demo user and the three starter documents |
 | `app/routers/auth.py` | Register / login / me |
@@ -83,6 +124,8 @@ cd backend
 uv run pytest
 ```
 
-The suite covers bearer auth, password hashing, registration/login, project
-CRUD, document validation (including graph invariants and limits), optimistic
-concurrency, duplication isolation, and per-user scoping.
+Tests run against a private in-memory SQLite database, so they never touch the
+local `reportify.db` file. The suite covers bearer auth, password hashing,
+registration/login, project CRUD, document validation (including graph
+invariants and limits), optimistic concurrency, duplication isolation, and
+per-user scoping.

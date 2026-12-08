@@ -1,12 +1,24 @@
-"""Thread-safe in-memory persistence for users and projects."""
+"""Database-backed persistence for users and projects.
+
+The store exposes the same domain-level API the routers used before, but every
+operation now runs in its own SQLAlchemy session. Queries and writes use
+portable SQLAlchemy constructs so the same code works with SQLite and future
+PostgreSQL support.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from threading import RLock
+from typing import Any
 from uuid import uuid4
 
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .database import session_scope
+from .db_models import ProjectRow, UserRow
 from .models import DiagramDocument, Project, User
 
 
@@ -30,24 +42,17 @@ class RevisionConflict(Exception):
     """The submitted revision is not newer than the stored revision."""
 
 
-class InMemoryStore:
-    """All state lives in this process. Reads and writes return deep copies."""
-
-    def __init__(self) -> None:
-        self._lock = RLock()
-        self._users: dict[str, UserRecord] = {}
-        self._email_index: dict[str, str] = {}
-        self._projects: dict[str, Project] = {}
-        self._owners: dict[str, str] = {}
-        self._orders: dict[str, list[str]] = {}
+class DatabaseStore:
+    """All state lives in the configured database."""
 
     def clear(self) -> None:
-        with self._lock:
-            self._users.clear()
-            self._email_index.clear()
-            self._projects.clear()
-            self._owners.clear()
-            self._orders.clear()
+        """Remove every row. Used by tests and local resets."""
+
+        with session_scope() as session:
+            # Deleting projects first keeps the operation valid on databases
+            # that enforce the owner foreign key.
+            session.execute(delete(ProjectRow))
+            session.execute(delete(UserRow))
 
     # ------------------------------------------------------------------ users
 
@@ -61,46 +66,51 @@ class InMemoryStore:
         created_at: datetime | None = None,
     ) -> User:
         normalized = email.strip().lower()
-        with self._lock:
-            if normalized in self._email_index:
+        row = UserRow(
+            id=user_id or str(uuid4()),
+            email=normalized,
+            name=name.strip() or normalized.split("@")[0],
+            password_hash=password_hash,
+            created_at=created_at or utcnow(),
+        )
+
+        with session_scope() as session:
+            if session.scalar(select(UserRow.id).where(UserRow.email == normalized)) is not None:
                 raise ValueError("An account with that email already exists.")
-            record = UserRecord(
-                id=user_id or str(uuid4()),
-                email=normalized,
-                name=name.strip() or normalized.split("@")[0],
-                password_hash=password_hash,
-                created_at=created_at or utcnow(),
-            )
-            self._users[record.id] = record
-            self._email_index[record.email] = record.id
-            self._orders.setdefault(record.id, [])
-            return record.public()
+            session.add(row)
+            try:
+                session.flush()
+            except IntegrityError as exc:
+                # The unique email constraint also covers concurrent inserts.
+                raise ValueError("An account with that email already exists.") from exc
+            return _user(row)
 
     def find_user_by_email(self, email: str) -> UserRecord | None:
         normalized = email.strip().lower()
-        with self._lock:
-            user_id = self._email_index.get(normalized)
-            return self._users.get(user_id) if user_id else None
+        with session_scope() as session:
+            row = session.scalar(select(UserRow).where(UserRow.email == normalized))
+            return _user_record(row) if row is not None else None
 
     def get_user(self, user_id: str) -> User | None:
-        with self._lock:
-            record = self._users.get(user_id)
-            return record.public() if record else None
+        with session_scope() as session:
+            row = session.get(UserRow, user_id)
+            return _user(row) if row is not None else None
 
     # --------------------------------------------------------------- projects
 
     def list_projects(self, user_id: str) -> list[Project]:
-        with self._lock:
-            return [
-                project.model_copy(deep=True)
-                for project_id in self._orders.get(user_id, [])
-                if (project := self._projects.get(project_id)) is not None
-            ]
+        with session_scope() as session:
+            rows = session.scalars(
+                select(ProjectRow)
+                .where(ProjectRow.owner_id == user_id)
+                .order_by(ProjectRow.sort_order.asc(), ProjectRow.id.asc())
+            ).all()
+            return [_project(row) for row in rows]
 
     def get_project(self, user_id: str, project_id: str) -> Project | None:
-        with self._lock:
-            project = self._owned_project(user_id, project_id)
-            return project.model_copy(deep=True) if project else None
+        with session_scope() as session:
+            row = _owned_row(session, user_id, project_id)
+            return _project(row) if row is not None else None
 
     def create_project(
         self,
@@ -110,55 +120,64 @@ class InMemoryStore:
         document: DiagramDocument,
         description: str = "",
     ) -> Project:
-        project = Project(
-            id=str(uuid4()),
-            name=name.strip() or "Untitled diagram",
-            description=description,
-            updatedAt=utcnow(),
-            revision=0,
-            document=document.model_copy(deep=True),
-        )
-        with self._lock:
-            self._insert(user_id, project, front=True)
-            return project.model_copy(deep=True)
+        with session_scope() as session:
+            row = ProjectRow(
+                id=str(uuid4()),
+                owner_id=user_id,
+                name=name.strip() or "Untitled diagram",
+                description=description,
+                updated_at=utcnow(),
+                revision=0,
+                document=document.model_dump(mode="json"),
+                sort_order=_front_order(session, user_id),
+            )
+            session.add(row)
+            session.flush()
+            return _project(row)
 
     def rename_project(self, user_id: str, project_id: str, name: str) -> Project | None:
-        with self._lock:
-            project = self._owned_project(user_id, project_id)
-            if project is None:
+        with session_scope() as session:
+            row = _owned_row(session, user_id, project_id)
+            if row is None:
                 return None
             trimmed = name.strip()
             if trimmed:
-                project.name = trimmed
-            project.updatedAt = utcnow()
-            return project.model_copy(deep=True)
+                row.name = trimmed
+            row.updated_at = utcnow()
+            session.flush()
+            return _project(row)
 
     def delete_project(self, user_id: str, project_id: str) -> bool:
-        with self._lock:
-            if self._owned_project(user_id, project_id) is None:
-                return False
-            self._projects.pop(project_id, None)
-            self._owners.pop(project_id, None)
-            order = self._orders.get(user_id, [])
-            if project_id in order:
-                order.remove(project_id)
-            return True
+        with session_scope() as session:
+            result = session.execute(
+                delete(ProjectRow).where(
+                    ProjectRow.id == project_id,
+                    ProjectRow.owner_id == user_id,
+                )
+            )
+            return result.rowcount > 0
 
     def duplicate_project(self, user_id: str, project_id: str) -> Project | None:
-        with self._lock:
-            source = self._owned_project(user_id, project_id)
+        with session_scope() as session:
+            source = _owned_row(session, user_id, project_id)
             if source is None:
                 return None
-            copy = Project(
+
+            copy = ProjectRow(
                 id=str(uuid4()),
+                owner_id=user_id,
                 name=f"{source.name} (copy)",
                 description="",
-                updatedAt=utcnow(),
+                updated_at=utcnow(),
                 revision=0,
-                document=source.document.model_copy(deep=True),
+                # Validating and re-dumping guarantees an independent copy of
+                # the JSON structure rather than a shared reference.
+                document=DiagramDocument.model_validate(source.document).model_dump(mode="json"),
+                sort_order=_front_order(session, user_id),
             )
-            self._insert(user_id, copy, front=True)
-            return copy.model_copy(deep=True)
+            session.add(copy)
+            session.flush()
+            return _project(copy)
 
     def save_document(
         self,
@@ -168,38 +187,118 @@ class InMemoryStore:
         document: DiagramDocument,
         revision: int,
     ) -> Project | None:
-        with self._lock:
-            project = self._owned_project(user_id, project_id)
-            if project is None:
-                return None
-            if revision <= project.revision:
+        with session_scope() as session:
+            # A single conditional UPDATE makes the optimistic concurrency check
+            # atomic across processes, not just within one Python process.
+            result = session.execute(
+                update(ProjectRow)
+                .where(
+                    ProjectRow.id == project_id,
+                    ProjectRow.owner_id == user_id,
+                    ProjectRow.revision < revision,
+                )
+                .values(
+                    document=document.model_dump(mode="json"),
+                    revision=revision,
+                    updated_at=utcnow(),
+                )
+                .execution_options(synchronize_session=False)
+            )
+
+            if result.rowcount == 0:
+                stored_revision = session.scalar(
+                    select(ProjectRow.revision).where(
+                        ProjectRow.id == project_id,
+                        ProjectRow.owner_id == user_id,
+                    )
+                )
+                if stored_revision is None:
+                    return None
                 raise RevisionConflict("A newer revision already exists.")
-            project.document = document.model_copy(deep=True)
-            project.revision = revision
-            project.updatedAt = utcnow()
-            return project.model_copy(deep=True)
+
+            row = session.scalar(
+                select(ProjectRow).where(
+                    ProjectRow.id == project_id,
+                    ProjectRow.owner_id == user_id,
+                )
+            )
+            return _project(row)
 
     # ------------------------------------------------------------------ seeds
 
     def insert_seed_project(self, user_id: str, project: Project) -> None:
-        with self._lock:
-            self._insert(user_id, project.model_copy(deep=True), front=False)
+        with session_scope() as session:
+            last_order = session.scalar(
+                select(func.coalesce(func.max(ProjectRow.sort_order), -1)).where(
+                    ProjectRow.owner_id == user_id
+                )
+            )
+            session.add(
+                ProjectRow(
+                    id=project.id,
+                    owner_id=user_id,
+                    name=project.name,
+                    description=project.description,
+                    updated_at=project.updatedAt,
+                    revision=project.revision,
+                    document=project.document.model_dump(mode="json"),
+                    sort_order=int(last_order) + 1,
+                )
+            )
 
-    # ---------------------------------------------------------------- private
 
-    def _owned_project(self, user_id: str, project_id: str) -> Project | None:
-        if self._owners.get(project_id) != user_id:
-            return None
-        return self._projects.get(project_id)
-
-    def _insert(self, user_id: str, project: Project, *, front: bool) -> None:
-        self._projects[project.id] = project
-        self._owners[project.id] = user_id
-        order = self._orders.setdefault(user_id, [])
-        if front:
-            order.insert(0, project.id)
-        else:
-            order.append(project.id)
+# ---------------------------------------------------------------- conversions
 
 
-store = InMemoryStore()
+def _user(row: UserRow) -> User:
+    return User(
+        id=row.id,
+        email=row.email,
+        name=row.name,
+        createdAt=row.created_at,
+    )
+
+
+def _user_record(row: UserRow) -> UserRecord:
+    return UserRecord(
+        id=row.id,
+        email=row.email,
+        name=row.name,
+        password_hash=row.password_hash,
+        created_at=row.created_at,
+    )
+
+
+def _project(row: ProjectRow) -> Project:
+    return Project(
+        id=row.id,
+        name=row.name,
+        description=row.description,
+        updatedAt=row.updated_at,
+        revision=row.revision,
+        document=DiagramDocument.model_validate(row.document),
+    )
+
+
+# ------------------------------------------------------------------- helpers
+
+
+def _owned_row(session: Session, user_id: str, project_id: str) -> ProjectRow | None:
+    return session.scalar(
+        select(ProjectRow).where(
+            ProjectRow.id == project_id,
+            ProjectRow.owner_id == user_id,
+        )
+    )
+
+
+def _front_order(session: Session, user_id: str) -> int:
+    """Return a sort key that puts a new project ahead of existing ones."""
+
+    earliest: Any = session.scalar(
+        select(func.min(ProjectRow.sort_order)).where(ProjectRow.owner_id == user_id)
+    )
+    return 0 if earliest is None else int(earliest) - 1
+
+
+store = DatabaseStore()

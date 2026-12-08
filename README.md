@@ -38,3 +38,22 @@ VITE_API_BASE_URL=http://127.0.0.1:9000/api/v1
 
 See [`backend/README.md`](./backend/README.md) and
 [`frontend/README.md`](./frontend/README.md) for details.
+
+## Docker
+
+The root [`Dockerfile`](./Dockerfile) builds the frontend with Node, then copies
+the static build into a Python image where FastAPI serves both the API and the
+app on port **8091**.
+
+```sh
+docker build -t reportify .
+docker run --rm -p 8091:8091 -v reportify-data:/data reportify
+```
+
+Open <http://localhost:8091>. The image defaults to `VITE_API_BASE_URL=/api/v1`
+so the browser talks to the same origin; override it with
+`--build-arg VITE_API_BASE_URL=https://api.example.com/api/v1` if needed.
+
+SQLite data is stored in `/data` (`REPORTIFY_DATABASE_URL` can point elsewhere).
+Set `REPORTIFY_SECRET_KEY` at runtime to replace the development JWT secret.
+

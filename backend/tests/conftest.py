@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import os
 
-import pytest
-from fastapi.testclient import TestClient
+# Run the suite against a private in-memory database. This must happen before
+# app.database is imported, because the engine is configured at import time.
+os.environ["REPORTIFY_DATABASE_URL"] = "sqlite://"
 
-from app.main import app
-from app.seed import DEMO_EMAIL, DEMO_PASSWORD, seed_store
-from app.store import store
+from collections.abc import Iterator  # noqa: E402
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import app  # noqa: E402
+from app.seed import DEMO_EMAIL, DEMO_PASSWORD, seed_store  # noqa: E402
+from app.store import store  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

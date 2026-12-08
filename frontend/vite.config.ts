@@ -9,10 +9,16 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+// `npm run build:static` builds a client-only bundle plus an HTML shell so the app
+// can be served by any static file server (including the FastAPI backend in Docker).
+// The default cloudflare-module build used by Lovable is left untouched.
+const staticBuild = process.env['REPORTIFY_STATIC_BUILD'] === "1";
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    ...(staticBuild ? { spa: { enabled: true } } : {}),
   },
 });

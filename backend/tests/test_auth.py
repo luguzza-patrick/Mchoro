@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from app.auth import verify_password
-from app.seed import DEMO_EMAIL, DEMO_PASSWORD
+from app.seed import DEMO_EMAIL, DEMO_PASSWORD, seed_store
 from app.store import store
 
 
@@ -64,6 +64,20 @@ def test_seeded_password_is_hashed(client: TestClient) -> None:
     assert record.password_hash != DEMO_PASSWORD
     assert verify_password(DEMO_PASSWORD, record.password_hash)
     assert not verify_password("nope", record.password_hash)
+
+
+def test_seeding_is_idempotent(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    seed_store(store)
+    seed_store(store)
+
+    projects = client.get("/api/v1/projects", headers=auth_headers).json()
+    assert [project["id"] for project in projects] == [
+        "demo-architecture",
+        "demo-flowchart",
+        "demo-database",
+    ]
 
 
 def test_me_returns_the_token_owner(client: TestClient, auth_headers: dict[str, str]) -> None:

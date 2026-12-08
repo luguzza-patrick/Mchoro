@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from .auth import hash_password
 from .models import ComponentKind, DiagramDocument, Project, Tone
-from .store import InMemoryStore
+from .store import DatabaseStore
 
 DEMO_EMAIL = "demo@reportify.dev"
 DEMO_PASSWORD = "demo1234"
@@ -161,7 +161,16 @@ def seeded_projects() -> list[Project]:
     ]
 
 
-def seed_store(target: InMemoryStore) -> None:
+def seed_store(target: DatabaseStore) -> None:
+    """Create the demo account once.
+
+    The database now outlives the process, so seeding is idempotent: restarting
+    the server keeps existing data instead of failing on a duplicate email.
+    """
+
+    if target.find_user_by_email(DEMO_EMAIL) is not None:
+        return
+
     demo = target.create_user(
         email=DEMO_EMAIL,
         name="Demo User",
