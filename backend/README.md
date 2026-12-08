@@ -30,10 +30,29 @@ any SQLAlchemy URL and defaults to a SQLite file next to the backend:
 | --- | --- |
 | SQLite file (default) | `sqlite:///./reportify.db` |
 | SQLite in memory | `sqlite://` |
-| PostgreSQL | `postgresql+psycopg://user:secret@localhost:5432/reportify` |
+| PostgreSQL | `postgresql://user:secret@localhost:5432/reportify` |
+
+Plain `postgres://` and `postgresql://` URLs are rewritten to the bundled
+`psycopg` driver, so no `+psycopg` suffix is required. (The explicit
+`postgresql+psycopg://` form also works.)
 
 ```sh
 export REPORTIFY_DATABASE_URL=sqlite:///./reportify.db
+make dev
+```
+
+To develop against a PostgreSQL container like the one Docker Compose starts:
+
+```sh
+docker run -d --name reportify-postgres \
+  -e POSTGRES_USER=reportify \
+  -e POSTGRES_PASSWORD=reportify \
+  -e POSTGRES_DB=reportify \
+  -p 5432:5432 \
+  -v reportify-postgres:/var/lib/postgresql/data \
+  postgres:16-alpine
+
+export REPORTIFY_DATABASE_URL=postgresql://reportify:reportify@localhost:5432/reportify
 make dev
 ```
 
@@ -46,12 +65,9 @@ removes the local file so the next start re-seeds it. The default database file
 Tables are created automatically on startup, and the demo account is only
 seeded when it does not already exist, so restarts keep existing data. The
 `psycopg` driver is a regular dependency, so switching to PostgreSQL only means
-changing the URL:
-
-```sh
-export REPORTIFY_DATABASE_URL=postgresql+psycopg://user:secret@localhost:5432/reportify
-make dev
-```
+changing the URL. The first connection retries for a few seconds while a freshly
+started database container finishes booting, and server-database connections are
+pre-pinged so a restarted database does not leave broken pooled connections.
 
 The store uses portable SQLAlchemy constructs and a dialect-neutral schema, so
 the application code is identical for both. In Docker, SQLite lives on the
@@ -140,8 +156,21 @@ cd backend
 uv run pytest
 ```
 
-Tests run against a private in-memory SQLite database, so they never touch the
-local `reportify.db` file. The suite covers bearer auth, password hashing,
-registration/login, project CRUD, document validation (including graph
-invariants and limits), optimistic concurrency, duplication isolation, and
-per-user scoping.
+Tests run against a private in-memory SQLite database by default, so they never
+touch the local `reportify.db` file. Set `REPORTIFY_DATABASE_URL` to run the
+same suite against another backend:
+
+```sh
+make test-postgres   # clears and re-seeds TEST_DATABASE_URL
+# or
+REPORTIFY_DATABASE_URL=postgresql://sdip:sdip@localhost:5432/sdip_test make test
+```
+
+`TEST_DATABASE_URL` defaults to
+`postgresql://sdip:sdip@localhost:5432/sdip_test`; override it with
+`make TEST_DATABASE_URL=... test-postgres`. The target deletes all rows in that
+database, so use a dedicated test database.
+
+The suite covers bearer auth, password hashing, registration/login, project
+CRUD, document validation (including graph invariants and limits), optimistic
+concurrency, duplication isolation, and per-user scoping.

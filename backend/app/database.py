@@ -4,25 +4,49 @@ The connection is configured with the ``REPORTIFY_DATABASE_URL`` environment
 variable, which accepts any SQLAlchemy database URL. The default is a local
 SQLite file, but switching databases requires no code changes, for example:
 
-    REPORTIFY_DATABASE_URL=postgresql+psycopg://user:secret@localhost/reportify
+    REPORTIFY_DATABASE_URL=postgresql://user:secret@localhost:5432/reportify
 
-A driver for the target database (such as ``psycopg``) must be installed first.
+Plain ``postgres://`` and ``postgresql://`` URLs are rewritten to use the
+bundled ``psycopg`` driver, so the value can be copied from a hosting provider
+or a ``docker run`` command without adding ``+psycopg``.
 """
 
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 DEFAULT_DATABASE_URL = "sqlite:///./reportify.db"
-DATABASE_URL = os.getenv("REPORTIFY_DATABASE_URL", DEFAULT_DATABASE_URL)
+_POSTGRES_PREFIXES = ("postgres://", "postgresql://")
+
+
+def normalize_database_url(url: str) -> str:
+    """Point plain PostgreSQL URLs at the installed ``psycopg`` driver.
+
+    SQLAlchemy otherwise infers ``psycopg2`` from a ``postgresql://`` URL,
+    which is not a dependency here. Accepting the standard spelling keeps the
+    configuration identical to what Docker and hosted databases advertise.
+    """
+
+    trimmed = url.strip()
+    for prefix in _POSTGRES_PREFIXES:
+        if trimmed.startswith(prefix):
+            return f"postgresql+psycopg://{trimmed.removeprefix(prefix)}"
+    return trimmed
+
+
+DATABASE_URL = normalize_database_url(
+    os.getenv("REPORTIFY_DATABASE_URL", DEFAULT_DATABASE_URL)
+)
 
 
 class Base(DeclarativeBase):
@@ -37,6 +61,7 @@ def create_db_engine(url: str) -> Engine:
     sync endpoints in a thread pool.
     """
 
+    url = normalize_database_url(url)
     parsed = make_url(url)
     options: dict[str, object] = {}
 
@@ -55,6 +80,11 @@ def create_db_engine(url: str) -> Engine:
             if not db_path.is_absolute():
                 db_path = Path.cwd() / db_path
             db_path.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        # Server databases can drop connections while the app is idle (a
+        # restarted container, a network blip, or a managed DB failover).
+        # Pre-ping replaces dead connections instead of failing a request.
+        options["pool_pre_ping"] = True
 
     return create_engine(url, **options)
 
@@ -62,12 +92,34 @@ def create_db_engine(url: str) -> Engine:
 engine = create_db_engine(DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
+# A container database may still be starting when the app boots. Waiting a few
+# seconds is friendlier than crashing the first request or the startup itself.
+DB_CONNECT_ATTEMPTS = 10
+DB_CONNECT_DELAY_SECONDS = 1.0
+
+
+def wait_for_database() -> None:
+    """Block until the database accepts a connection, or the retries run out."""
+
+    for attempt in range(1, DB_CONNECT_ATTEMPTS + 1):
+        try:
+            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+            return
+        except OperationalError:
+            if attempt == DB_CONNECT_ATTEMPTS:
+                raise
+            time.sleep(DB_CONNECT_DELAY_SECONDS)
+
 
 def init_db() -> None:
     """Create any missing tables. Safe to call on every startup."""
 
     # Imported for its side effect: registering the table metadata.
     from . import db_models  # noqa: F401
+
+    if engine.dialect.name != "sqlite":
+        wait_for_database()
 
     Base.metadata.create_all(bind=engine)
 

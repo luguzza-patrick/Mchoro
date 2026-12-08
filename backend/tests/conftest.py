@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import os
 
-# Run the suite against a private in-memory database. This must happen before
+# Default the suite to a private in-memory database. This must happen before
 # app.database is imported, because the engine is configured at import time.
-os.environ["REPORTIFY_DATABASE_URL"] = "sqlite://"
+# An explicit REPORTIFY_DATABASE_URL is left untouched so the same suite can be
+# run against PostgreSQL (or any other backend) without editing the tests.
+os.environ.setdefault("REPORTIFY_DATABASE_URL", "sqlite://")
 
 from collections.abc import Iterator  # noqa: E402
 

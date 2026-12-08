@@ -100,6 +100,20 @@ default to `reportify`/`reportify` and can be overridden with `POSTGRES_USER`,
 `POSTGRES_PASSWORD`, and `POSTGRES_DB`. Switching backends does not copy rows
 between them; export and re-import if you need that.
 
+To point a locally running backend at your own PostgreSQL container, a plain
+standard URL is enough (it is rewritten to use the bundled `psycopg` driver):
+
+```sh
+docker run -d --name reportify-postgres \
+  -e POSTGRES_USER=reportify -e POSTGRES_PASSWORD=reportify \
+  -e POSTGRES_DB=reportify -p 5432:5432 \
+  -v reportify-postgres:/var/lib/postgresql/data postgres:16-alpine
+
+cd backend
+REPORTIFY_DATABASE_URL=postgresql://reportify:reportify@localhost:5432/reportify \
+  make dev
+```
+
 ### Plain `docker run`
 
 ```sh

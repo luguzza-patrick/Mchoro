@@ -4,9 +4,38 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from sqlalchemy.pool import StaticPool
 
-from app.database import create_db_engine
+from app.database import create_db_engine, normalize_database_url
+
+
+@pytest.mark.parametrize("prefix", ["postgres://", "postgresql://"])
+def test_plain_postgres_urls_use_the_bundled_psycopg_driver(prefix: str) -> None:
+    """The URL form advertised by Docker should work without ``+psycopg``."""
+
+    url = f"{prefix}sdip:sdip@127.0.0.1:5432/sdip"
+    assert (
+        normalize_database_url(url)
+        == "postgresql+psycopg://sdip:sdip@127.0.0.1:5432/sdip"
+    )
+
+    engine = create_db_engine(url)
+    try:
+        assert engine.dialect.name == "postgresql"
+        assert engine.dialect.driver == "psycopg"
+    finally:
+        engine.dispose()
+
+
+def test_explicit_database_driver_is_preserved() -> None:
+    url = "postgresql+psycopg://sdip:sdip@127.0.0.1:5432/sdip"
+
+    assert normalize_database_url(url) == url
+
+
+def test_sqlite_urls_are_left_alone() -> None:
+    assert normalize_database_url("  sqlite:///./reportify.db  ") == "sqlite:///./reportify.db"
 
 
 def test_sqlite_file_parent_directory_is_created(tmp_path: Path) -> None:
