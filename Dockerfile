@@ -32,10 +32,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     REPORTIFY_STATIC_DIR=/app/static \
     PATH="/app/.venv/bin:$PATH"
 
-# The default database is SQLite on the /data volume. Override this at runtime
-# to use PostgreSQL without rebuilding — the psycopg driver ships in the image:
-#   -e REPORTIFY_DATABASE_URL=postgresql+psycopg://user:secret@host:5432/reportify
-ENV REPORTIFY_DATABASE_URL=sqlite:////data/reportify.db
+# Containers run against PostgreSQL only; SQLite is a local-development
+# fallback (the backend's own default). docker-compose.yaml supplies the URL:
+#   REPORTIFY_DATABASE_URL=postgresql+psycopg://user:secret@db:5432/reportify
 
 WORKDIR /app
 
@@ -46,17 +45,13 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/app ./app
 COPY --from=frontend-build /app/frontend/.output/public ./static
 
-# /data is the only writable state in the image. It holds the SQLite database,
-# so it MUST be a volume: rebuilding or replacing the container then keeps every
-# account and project. `docker compose` mounts the named volume "reportify-data".
-RUN useradd --create-home --uid 10001 app \
-    && mkdir -p /data \
-    && chown -R app:app /data
+# The container holds no mutable application state: PostgreSQL keeps the data
+# on its own volume. Run as an unprivileged user anyway.
+RUN useradd --create-home --uid 10001 app
 
 USER app
 
 EXPOSE 8091
-VOLUME ["/data"]
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=2)"]

@@ -28,9 +28,11 @@ npm run dev
 
 Open <http://localhost:8080>.
 
-The backend listens on `127.0.0.1:8091` by default; override it with
-`make PORT=<port> dev`. If you change the backend port, point the frontend at the
-new URL with `VITE_API_BASE_URL` in `frontend/.env.local`:
+The backend listens on `127.0.0.1:8091` by default and uses its local SQLite
+file (`backend/reportify.db`) unless `REPORTIFY_DATABASE_URL` points elsewhere.
+Override the port with `make PORT=<port> dev`. If you change the backend port,
+point the frontend at the new URL with `VITE_API_BASE_URL` in
+`frontend/.env.local`:
 
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:9000/api/v1
@@ -45,22 +47,22 @@ The root [`Dockerfile`](./Dockerfile) builds the frontend with Node, then copies
 the static build into a Python image where FastAPI serves both the API and the
 app on port **8091**.
 
-### SQLite with persistent data (default)
+### App + PostgreSQL (default)
 
-Use Compose so the database lives on a named volume instead of inside the
-container:
+[`docker-compose.yaml`](./docker-compose.yaml) starts two services — the app and
+a PostgreSQL 16 database:
 
 ```sh
 docker compose up -d --build
 ```
 
-The SQLite file is `/data/reportify.db` inside the container, backed by the
-volume `reportify-data`. Because of that:
+The app waits for the database healthcheck before starting, and PostgreSQL keeps
+its data in the `reportify-postgres` volume. Because of that:
 
 - rebuilding the image after code changes (`docker compose up -d --build`)
   keeps every user and project;
-- stopping or recreating the container keeps them;
-- `docker compose down` removes the container but **keeps** the volume;
+- stopping or recreating the containers keeps them;
+- `docker compose down` removes the containers but **keeps** the volume;
 - `docker compose down -v` deletes the volume and the data with it — avoid it
   unless you want a clean reset.
 
@@ -68,68 +70,113 @@ Open <http://localhost:8091>. The demo account (`demo@reportify.dev` /
 `demo1234`) is seeded only on the first start; later starts reuse the existing
 database.
 
-Set a real JWT secret in a local `.env` file (Compose reads it automatically):
+Optional settings go in a local `.env` file (Compose reads it automatically),
+see [`.env.example`](./.env.example):
 
 ```env
 REPORTIFY_SECRET_KEY=replace-with-a-long-random-string
+REPORTIFY_PORT=8091            # host port; the app always listens on 8091
+POSTGRES_USER=reportify
+POSTGRES_PASSWORD=reportify
+POSTGRES_DB=reportify
 ```
 
-Back up and restore the volume:
+Useful commands:
 
 ```sh
-# backup -> ./reportify-data.tgz
-docker run --rm -v reportify-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/reportify-data.tgz -C /data .
-
-# restore (replaces the current contents)
-docker run --rm -v reportify-data:/data -v "$PWD":/backup alpine \
-  sh -c 'rm -rf /data/* && tar xzf /backup/reportify-data.tgz -C /data'
+docker compose ps             # container and health status
+docker compose logs -f app    # follow the API and frontend logs
 ```
 
-### PostgreSQL instead of SQLite
+PostgreSQL is the only database in the containers; SQLite stays out of them
+entirely and is only a local-development fallback (see below). Tables are
+created automatically on startup. Note that `init_db()` only creates missing
+tables; it does not alter existing ones, so a change to
+`backend/app/db_models.py` needs a migration on a database that already holds
+data.
 
-The image bundles the `psycopg` driver, so the same build runs on PostgreSQL
-with no Dockerfile or code change. Start it with the override file:
+Back up and restore PostgreSQL:
 
 ```sh
-docker compose -f compose.yaml -f compose.postgres.yaml up -d --build
+docker compose exec -T db pg_dump -U reportify reportify > backup.sql
+docker compose exec -T db psql -U reportify reportify < backup.sql
 ```
 
-PostgreSQL keeps its data in the `reportify-postgres` volume. Credentials
-default to `reportify`/`reportify` and can be overridden with `POSTGRES_USER`,
-`POSTGRES_PASSWORD`, and `POSTGRES_DB`. Switching backends does not copy rows
-between them; export and re-import if you need that.
+### Plain `docker run`
 
-To point a locally running backend at your own PostgreSQL container, a plain
-standard URL is enough (it is rewritten to use the bundled `psycopg` driver):
+The image needs a PostgreSQL URL; it does not run SQLite in a container. Put
+both containers on a user-defined network so the app can resolve the database:
 
 ```sh
-docker run -d --name reportify-postgres \
+docker network create reportify
+docker build -t reportify .
+
+docker run -d --name reportify-postgres --network reportify \
   -e POSTGRES_USER=reportify -e POSTGRES_PASSWORD=reportify \
-  -e POSTGRES_DB=reportify -p 5432:5432 \
-  -v reportify-postgres:/var/lib/postgresql/data postgres:16-alpine
+  -e POSTGRES_DB=reportify -v reportify-postgres:/var/lib/postgresql/data \
+  postgres:16-alpine
 
+docker run --rm -p 8091:8091 --network reportify \
+  -e REPORTIFY_DATABASE_URL=postgresql+psycopg://reportify:reportify@reportify-postgres:5432/reportify \
+  reportify
+```
+
+The image defaults to `VITE_API_BASE_URL=/api/v1`; override it with
+`--build-arg VITE_API_BASE_URL=https://api.example.com/api/v1` if needed.
+
+### Local SQLite fallback (no Docker)
+
+SQLite is for local development only. The backend defaults to
+`sqlite:///./reportify.db`, creates and seeds it on first start, and
+`make db-reset` removes the file so the next start starts clean:
+
+```sh
+cd backend
+make dev
+```
+
+The file (`backend/reportify.db`) is git-ignored and never shipped in an image.
+To run the local backend against PostgreSQL instead, start the database (either
+`docker compose up -d db` or the `docker run` above) and pass the URL:
+
+```sh
 cd backend
 REPORTIFY_DATABASE_URL=postgresql://reportify:reportify@localhost:5432/reportify \
   make dev
 ```
 
-### Plain `docker run`
+### Troubleshooting
+
+#### `Bind for 0.0.0.0:8091 failed: port is already allocated`
+
+Something else is already publishing port 8091 — usually a container left over
+from the plain `docker run` recipe above (one started without `--rm`). Find it
+and remove it:
 
 ```sh
-docker build -t reportify .
-docker run --rm -p 8091:8091 -v reportify-data:/data reportify
+docker ps --filter publish=8091
+docker rm -f <container-name>
+docker compose up -d --build
 ```
 
-The `-v reportify-data:/data` is what makes the data persistent — without it
-each container gets its own throwaway database. The image defaults to
-`VITE_API_BASE_URL=/api/v1`; override it with
-`--build-arg VITE_API_BASE_URL=https://api.example.com/api/v1` if needed, or
-point at another database with
-`-e REPORTIFY_DATABASE_URL=postgresql+psycopg://...`.
+Do not try to kill the owner by PID: Docker publishes ports with nftables DNAT,
+so no host process holds 8091 and `kill -9 $(lsof -t -i:8091)` fails with the
+`kill` usage message. The owner is always a container.
 
-Tables are created automatically on startup. Note that `init_db()` only creates
-missing tables; it does not alter existing ones, so a change to
-`backend/app/db_models.py` needs a migration on a database that already holds
-data.
+If the port is free but the container still refuses to attach its network
+(healthy from inside, but unreachable on <http://localhost:8091>), rebuild the
+project's network state:
+
+```sh
+docker compose down --remove-orphans
+docker compose up -d --build
+```
+
+#### `volume "..." already exists but was not created by Docker Compose`
+
+Harmless. The volume was created outside Compose (for example by the plain
+`docker run` recipe) and Compose warns before reusing it; the data is still
+mounted. Compose adds its own labels when it creates a volume, so the warning
+goes away once Compose created it. Do not add `external: true`: that makes
+`docker compose up` fail on a fresh machine where the volume does not exist yet.
 

@@ -1,0 +1,58 @@
+# Reportify: the FastAPI app and PostgreSQL, started together with one command.
+#
+#   docker compose up -d --build
+#
+# The image serves both the API and the built frontend on port 8091. PostgreSQL
+# keeps its data in the "reportify-postgres" volume, so rebuilding the image,
+# pulling new code, or recreating the container keeps every account and
+# project. Only `docker compose down -v` (or deleting the volume by hand)
+# removes the data.
+#
+# Local overrides go in a .env file next to this file (Compose reads it
+# automatically), see .env.example:
+#   REPORTIFY_SECRET_KEY=...   REPORTIFY_PORT=8091
+#   POSTGRES_USER=reportify    POSTGRES_PASSWORD=reportify    POSTGRES_DB=reportify
+
+name: reportify
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: /api/v1
+    image: reportify:local
+    ports:
+      - "${REPORTIFY_PORT:-8091}:8091"
+    environment:
+      REPORTIFY_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-reportify}:${POSTGRES_PASSWORD:-reportify}@db:5432/${POSTGRES_DB:-reportify}
+      # Set a strong value in production, e.g. in a local .env file.
+      REPORTIFY_SECRET_KEY: ${REPORTIFY_SECRET_KEY:-reportify-dev-secret-change-me-please}
+    depends_on:
+      # The app creates tables on startup, so wait until Postgres accepts
+      # connections instead of crash-looping.
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-reportify}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-reportify}
+      POSTGRES_DB: ${POSTGRES_DB:-reportify}
+    volumes:
+      - reportify-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  reportify-postgres:
+    # Fixed name so pg_dump, backups, and plain `docker run` target the same
+    # volume instead of a project-prefixed copy. This volume holds all app data:
+    # SQLite is not used in containers.
+    name: reportify-postgres

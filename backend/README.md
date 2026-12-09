@@ -56,8 +56,8 @@ export REPORTIFY_DATABASE_URL=postgresql://reportify:reportify@localhost:5432/re
 make dev
 ```
 
-The SQLite file always exists on first start: if its directory is missing (for
-example a fresh container volume or a nested path), it is created automatically.
+The SQLite file used for local development is created on first start: if its
+directory is missing (for example a nested path), it is created automatically.
 `make db-init` does the same without starting the server, and `make db-reset`
 removes the local file so the next start re-seeds it. The default database file
 (`backend/reportify.db`) is git-ignored.
@@ -70,8 +70,9 @@ started database container finishes booting, and server-database connections are
 pre-pinged so a restarted database does not leave broken pooled connections.
 
 The store uses portable SQLAlchemy constructs and a dialect-neutral schema, so
-the application code is identical for both. In Docker, SQLite lives on the
-`reportify-data` volume (or PostgreSQL on its own volume); see the root
+the application code is identical for both. Containers run PostgreSQL only,
+with the data on the `reportify-postgres` volume; SQLite is the local
+development fallback (`backend/reportify.db`). See the root
 [`README.md`](../README.md#docker) for the Compose setup and backups.
 
 Schema changes are the one thing `create_all()` cannot do: it creates missing
