@@ -10,11 +10,15 @@ Two rules apply to every platform:
 - **Do not keep data on the container filesystem.** It is wiped on redeploy,
   restart, and scale-to-zero. Point `REPORTIFY_DATABASE_URL` at a real
   PostgreSQL database.
-- **Turn off the demo account on a public deployment.** The seed creates
-  `demo@reportify.dev` / `demo1234` on first start. Set
-  `REPORTIFY_SEED_DEMO=false` before the first boot (registration is open, so
-  real users can still sign up). If you already started once with seeding on,
-  the demo user exists in the database.
+- **The demo account is the app's login.** The frontend has no login or signup
+  screen yet; it automatically signs in as `demo@reportify.dev` / `demo1234`
+  (`frontend/src/features/workspace/http-api.ts`). Leave `REPORTIFY_SEED_DEMO`
+  at its default so the deployed app can authenticate. Turning it off breaks
+  the app until a real login UI exists.
+- **A public deployment is one shared workspace.** Because every visitor uses
+  the same demo account, anyone with the URL can edit the same diagrams. That is
+  fine for a demo or portfolio link; do not put private content in it. Adding
+  per-user accounts is a product change, not a hosting change.
 
 ## Options at a glance
 
@@ -52,9 +56,7 @@ storage, 100 CU-hours/month, scale-to-zero, no credit card).
    repository. Render reads [`render.yaml`](../render.yaml).
 3. When prompted for `REPORTIFY_DATABASE_URL`, paste the Neon string. Render
    generates `REPORTIFY_SECRET_KEY` itself.
-4. Optionally add `REPORTIFY_SEED_DEMO=false` under the service's environment
-   variables for a public instance.
-5. Click **Apply** and wait for the image build (the frontend build is the slow
+4. Click **Apply** and wait for the image build (the frontend build is the slow
    part).
 
 Your app is at `https://<service-name>.onrender.com`. The first request after
@@ -179,7 +181,7 @@ gcloud run deploy reportify \
   --source . \
   --region us-central1 \
   --allow-unauthenticated \
-  --set-env-vars REPORTIFY_DATABASE_URL='postgresql://...neon.tech/neondb?sslmode=require',REPORTIFY_SECRET_KEY='<secret>',REPORTIFY_SEED_DEMO=false
+  --set-env-vars REPORTIFY_DATABASE_URL='postgresql://...neon.tech/neondb?sslmode=require',REPORTIFY_SECRET_KEY='<secret>'
 ```
 
 Requirements and gotchas:
@@ -202,8 +204,7 @@ scale-to-zero. It has **no persistent volume**, so use Neon for the database.
 1. Create a Neon project as in Option 1.
 2. In Koyeb: **Create Service → GitHub**, pick the repo, builder **Dockerfile**,
    instance type **Free**.
-3. Environment: `REPORTIFY_DATABASE_URL` (Neon), `REPORTIFY_SECRET_KEY`,
-   optionally `REPORTIFY_SEED_DEMO=false`.
+3. Environment: `REPORTIFY_DATABASE_URL` (Neon) and `REPORTIFY_SECRET_KEY`.
 4. Health check path `/health`, port from `$PORT` (Koyeb sets it).
 
 Koyeb's own free PostgreSQL only allows 5 active hours/month — do not use it as
@@ -214,8 +215,8 @@ the database for this app.
 ## Option 5 — Hugging Face Spaces (demo)
 
 Free Docker Spaces give 2 vCPU / 16 GB, but storage is ephemeral and the Space
-is public. Use Neon for data, set `REPORTIFY_SEED_DEMO=false`, and treat it as
-a demo link rather than a home for real projects. Sleeps after ~48 h idle.
+is public. Use Neon for data and treat it as a demo link rather than a home for
+real projects. Sleeps after ~48 h idle.
 
 ---
 
@@ -223,7 +224,8 @@ a demo link rather than a home for real projects. Sleeps after ~48 h idle.
 
 - [ ] `REPORTIFY_SECRET_KEY` is a long random value (not the repo default).
 - [ ] `REPORTIFY_DATABASE_URL` points at managed PostgreSQL with TLS.
-- [ ] `REPORTIFY_SEED_DEMO=false` on a fresh database.
+- [ ] Demo seeding left **on** (the frontend logs in as the demo account; turn
+      it off only after adding a login/signup screen).
 - [ ] Backups scheduled (`pg_dump` or the provider's managed backups).
 - [ ] Custom domain + HTTPS if you want a stable URL.
 - [ ] If you change `backend/app/db_models.py` later, add a migration — startup

@@ -14,8 +14,9 @@ DEMO_PASSWORD = "demo1234"
 DEMO_USER_ID = "user-demo"
 SEED_UPDATED_AT = datetime(2026, 12, 7, 14, 30, tzinfo=timezone.utc)
 
-# The demo account has a published password. Set REPORTIFY_SEED_DEMO=false
-# before the first start on a public deployment so strangers cannot log in.
+# The demo account has a published password, but the frontend has no login
+# screen yet and authenticates as this user. Only disable seeding on a fresh
+# database after adding a login/signup UI.
 SEED_DEMO = os.getenv("REPORTIFY_SEED_DEMO", "true").strip().lower() not in {
     "0",
     "false",

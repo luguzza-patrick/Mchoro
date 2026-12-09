@@ -53,9 +53,13 @@ The app is a single container plus PostgreSQL. Free, step-by-step recipes are in
 
 The container listens on `$PORT` (default `8091`), so it also runs on Cloud Run,
 Koyeb, and similar platforms. Never store data on the container filesystem —
-set `REPORTIFY_DATABASE_URL` to a managed PostgreSQL database. On a public
-deployment, set `REPORTIFY_SEED_DEMO=false` before the first start so the demo
-account (`demo@reportify.dev` / `demo1234`) is not created.
+set `REPORTIFY_DATABASE_URL` to a managed PostgreSQL database.
+
+**The frontend has no login screen yet:** it signs in as the seeded demo account
+(`frontend/src/features/workspace/http-api.ts`). Keep `REPORTIFY_SEED_DEMO` at
+its default (`true`) or the deployed app cannot authenticate. As a result, every
+visitor to a public deployment shares the same demo workspace. `REPORTIFY_SEED_DEMO=false`
+is only safe after a login/registration UI exists.
 
 ## Docker
 
