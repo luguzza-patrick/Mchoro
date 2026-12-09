@@ -20,6 +20,29 @@ from app.seed import DEMO_EMAIL, DEMO_PASSWORD, seed_store  # noqa: E402
 from app.store import store  # noqa: E402
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--integration",
+        action="store_true",
+        default=False,
+        help="run integration tests against docker-compose.yaml (starts Docker)",
+    )
+
+
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    if config.getoption("--integration"):
+        return
+
+    skip = pytest.mark.skip(
+        reason="integration test: pass --integration to run against Docker Compose"
+    )
+    for item in items:
+        if "integration" in item.keywords:
+            item.add_marker(skip)
+
+
 @pytest.fixture(autouse=True)
 def fresh_store() -> Iterator[None]:
     store.clear()

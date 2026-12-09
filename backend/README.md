@@ -175,3 +175,30 @@ database, so use a dedicated test database.
 The suite covers bearer auth, password hashing, registration/login, project
 CRUD, document validation (including graph invariants and limits), optimistic
 concurrency, duplication isolation, and per-user scoping.
+
+### Compose integration tests
+
+The integration suite builds the real image and starts the full
+[`docker-compose.yaml`](../docker-compose.yaml) stack (FastAPI + PostgreSQL).
+It is opt-in because it needs Docker and a first-run build:
+
+```sh
+cd backend
+make test-integration
+# or
+uv run pytest --integration tests/integration
+```
+
+Each run uses a unique Compose project, image, host port, and PostgreSQL volume,
+so it never touches a running dev stack and never removes the real
+`reportify-postgres` volume. The suite checks:
+
+- the app and database containers become healthy and PostgreSQL is the backing
+  store (a write is read back through `psql`);
+- the built frontend shell, static assets, SPA fallback, and JSON `404` for
+  unknown API paths;
+- demo seeding and login, registration, auth failures, and per-user isolation;
+- project CRUD, validation, duplication, optimistic concurrency, and a real
+  two-client revision race;
+- data, accounts, and existing JWTs survive an app restart, and data survives
+  `docker compose down`/`up` without deleting the volume.
