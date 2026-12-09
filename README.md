@@ -41,6 +41,22 @@ VITE_API_BASE_URL=http://127.0.0.1:9000/api/v1
 See [`backend/README.md`](./backend/README.md) and
 [`frontend/README.md`](./frontend/README.md) for details.
 
+## Deploy
+
+The app is a single container plus PostgreSQL. Free, step-by-step recipes are in
+[`docs/deployment.md`](./docs/deployment.md):
+
+- **Render Free + Neon** — quickest fully free public URL (`render.yaml` is
+  ready to use as a Blueprint; the service sleeps when idle).
+- **Oracle Cloud Always Free + Docker Compose** — always on, own database,
+  automatic HTTPS via Caddy (`deploy/oracle-cloud/`).
+
+The container listens on `$PORT` (default `8091`), so it also runs on Cloud Run,
+Koyeb, and similar platforms. Never store data on the container filesystem —
+set `REPORTIFY_DATABASE_URL` to a managed PostgreSQL database. On a public
+deployment, set `REPORTIFY_SEED_DEMO=false` before the first start so the demo
+account (`demo@reportify.dev` / `demo1234`) is not created.
+
 ## Docker
 
 The root [`Dockerfile`](./Dockerfile) builds the frontend with Node, then copies

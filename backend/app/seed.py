@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 
 from .auth import hash_password
@@ -12,6 +13,15 @@ DEMO_EMAIL = "demo@reportify.dev"
 DEMO_PASSWORD = "demo1234"
 DEMO_USER_ID = "user-demo"
 SEED_UPDATED_AT = datetime(2026, 12, 7, 14, 30, tzinfo=timezone.utc)
+
+# The demo account has a published password. Set REPORTIFY_SEED_DEMO=false
+# before the first start on a public deployment so strangers cannot log in.
+SEED_DEMO = os.getenv("REPORTIFY_SEED_DEMO", "true").strip().lower() not in {
+    "0",
+    "false",
+    "no",
+    "off",
+}
 
 
 def _node(
@@ -167,6 +177,9 @@ def seed_store(target: DatabaseStore) -> None:
     The database now outlives the process, so seeding is idempotent: restarting
     the server keeps existing data instead of failing on a duplicate email.
     """
+
+    if not SEED_DEMO:
+        return
 
     if target.find_user_by_email(DEMO_EMAIL) is not None:
         return

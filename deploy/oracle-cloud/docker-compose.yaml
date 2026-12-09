@@ -1,0 +1,64 @@
+# Always-on deployment for Oracle Cloud "Always Free" (or any small VPS).
+#
+#   cd deploy/oracle-cloud
+#   cp .env.example .env      # set DOMAIN, REPORTIFY_SECRET_KEY, POSTGRES_PASSWORD
+#   docker compose up -d --build
+#
+# Caddy obtains and renews a Let's Encrypt certificate automatically, so the
+# domain in $DOMAIN must already point at the server and ports 80/443 must be
+# open in the cloud firewall and the host firewall.
+#
+# The app and database are only reachable through Caddy; no app port is
+# published on the host. PostgreSQL data lives in the named volume.
+
+name: reportify-prod
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: reportify:prod
+    environment:
+      REPORTIFY_DATABASE_URL: postgresql+psycopg://reportify:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/reportify
+      REPORTIFY_SECRET_KEY: ${REPORTIFY_SECRET_KEY:?set REPORTIFY_SECRET_KEY}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: reportify
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: reportify
+    volumes:
+      - reportify-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reportify -d reportify"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  reportify-postgres:
+  caddy_data:
+  caddy_config:

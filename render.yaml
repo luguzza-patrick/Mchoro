@@ -1,0 +1,33 @@
+# Render Blueprint: free Docker web service + external free PostgreSQL (Neon).
+#
+#   1. Create a free Postgres at https://neon.com and copy its connection string.
+#   2. Push this repo to GitHub, then in Render choose "New > Blueprint" and
+#      pick the repo. Render reads this file.
+#   3. When prompted, paste the Neon URL into REPORTIFY_DATABASE_URL.
+#
+# Why Neon instead of Render's own free Postgres: Render's free database
+# expires 30 days after creation. Neon's free plan has no time limit.
+#
+# Docs: docs/deployment.md
+
+services:
+  - type: web
+    name: reportify
+    runtime: docker
+    plan: free
+    # Free instances are available in oregon, ohio, virginia, frankfurt and
+    # singapore. Pick one close to your Neon database region.
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # A strong signing secret, generated once by Render.
+      - key: REPORTIFY_SECRET_KEY
+        generateValue: true
+      # Paste the Neon connection string here in the Render dashboard.
+      # Standard postgres:// / postgresql:// URLs are accepted; the backend
+      # rewrites them to use the bundled psycopg driver.
+      - key: REPORTIFY_DATABASE_URL
+        sync: false

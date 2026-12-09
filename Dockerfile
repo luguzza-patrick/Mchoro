@@ -51,9 +51,14 @@ RUN useradd --create-home --uid 10001 app
 
 USER app
 
+# Most PaaS providers (Render, Cloud Run, Koyeb, ...) inject the port to listen
+# on through $PORT. Locally and in docker-compose.yaml it stays 8091.
+ENV PORT=8091
+
 EXPOSE 8091
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=2)"]
+    CMD ["python", "-c", "import os, urllib.request; port = os.getenv('PORT', '8091'); urllib.request.urlopen('http://127.0.0.1:' + port + '/health', timeout=2)"]
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8091"]
+# `exec` keeps uvicorn as PID 1 so it receives SIGTERM and shuts down cleanly.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8091}"]
