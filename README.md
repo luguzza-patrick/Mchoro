@@ -145,6 +145,23 @@ REPORTIFY_DATABASE_URL=postgresql://reportify:reportify@localhost:5432/reportify
   make dev
 ```
 
+### End-to-end tests
+
+The Playwright suite in [`e2e/`](./e2e) builds and starts this Compose stack,
+then logs in as the demo account, creates an architecture diagram in the UI,
+saves it, and verifies it reopens from PostgreSQL:
+
+```sh
+cd e2e
+npm ci
+npx playwright install chromium
+npm test
+```
+
+Each run uses an isolated Compose project, host port, image, and PostgreSQL
+volume and removes them afterwards. See [`e2e/README.md`](./e2e/README.md) for
+options, including running against an already-running instance.
+
 ### Troubleshooting
 
 #### `Bind for 0.0.0.0:8091 failed: port is already allocated`

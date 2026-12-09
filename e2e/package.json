@@ -1,0 +1,18 @@
+{
+  "name": "reportify-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Playwright end-to-end tests for the Reportify Docker Compose stack.",
+  "scripts": {
+    "test": "node scripts/run.mjs",
+    "test:headed": "node scripts/run.mjs --headed",
+    "test:ui": "node scripts/run.mjs --ui",
+    "test:debug": "node scripts/run.mjs --debug",
+    "test:existing": "playwright test",
+    "install:browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
