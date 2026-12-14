@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
-  title: Visual Workspace API
+  title: Mchoro API
   version: 1.0.0
-  summary: Backend contract expected by the Visual Workspace frontend.
+  summary: Backend contract expected by the Mchoro frontend.
   description: |
-    REST contract for the Visual Workspace diagramming frontend. The browser app
+    REST contract for the Mchoro diagramming frontend. The browser app
     currently talks to a typed in-browser mock (`MockWorkspaceApi` in
     `frontend/src/features/workspace/mock-api.ts`, implementing `WorkspaceApi`).
     These paths, payloads, and invariants are what that adapter stands in for.
@@ -36,7 +36,7 @@ info:
     must validate documents with the same rules as `validateDocument` in
     `frontend/src/features/workspace/model.ts`.
   contact:
-    name: Visual Workspace
+    name: Mchoro
   license:
     name: MIT
     identifier: MIT

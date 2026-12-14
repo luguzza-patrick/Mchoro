@@ -4,9 +4,9 @@ const Editor = lazy(() => import("@/features/workspace/editor"));
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { project?: string } => typeof search['project'] === 'string' ? { project: search['project'] } : {},
   head: () => ({ meta: [
-    { title: "Diagram Editor · Visual Workspace" },
-    { name: "description", content: "Create and edit system architectures, flowcharts and database diagrams in Visual Workspace." },
-    { property: "og:title", content: "Diagram Editor · Visual Workspace" },
+    { title: "Diagram Editor · Mchoro" },
+    { name: "description", content: "Create and edit system architectures, flowcharts and database diagrams in Mchoro." },
+    { property: "og:title", content: "Diagram Editor · Mchoro" },
     { property: "og:description", content: "A canvas for your next system architecture, workflow or visual idea." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },

@@ -28,6 +28,6 @@ Triggered by the Import JSON button (hidden file input, accepts `.json` / `appli
 2. Parse JSON and run `validateDocument` (see [data-model.md](data-model.md)).
 3. Replace the current document with the validated one, clear selection, and fit the view.
 4. Clear the file input so the same file can be chosen again.
-5. On any failure show: "Invalid diagram. Choose a valid Visual Workspace JSON file under 5 MB."
+5. On any failure show: "Invalid diagram. Choose a valid Mchoro JSON file under 5 MB."
 
 Imported documents become the live project document and are autosaved with the next revision. Import is a full-document replace, not a merge.

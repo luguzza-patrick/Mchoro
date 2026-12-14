@@ -3,9 +3,9 @@ import { lazy, Suspense } from 'react';
 const Dashboard = lazy(() => import('@/features/workspace/dashboard'));
 export const Route = createFileRoute('/projects')({
   head: () => ({ meta: [
-    { title: 'My Diagrams · Visual Workspace' },
+    { title: 'My Diagrams · Mchoro' },
     { name: 'description', content: 'Organize your diagrams and start a new architecture, workflow or database schema.' },
-    { property: 'og:title', content: 'My Diagrams · Visual Workspace' },
+    { property: 'og:title', content: 'My Diagrams · Mchoro' },
     { property: 'og:description', content: 'Your personal collection of editable diagrams and starter templates.' },
     { property: 'og:type', content: 'website' },
     { name: 'twitter:card', content: 'summary_large_image' },

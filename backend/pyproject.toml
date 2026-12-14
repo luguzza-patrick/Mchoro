@@ -1,7 +1,7 @@
 [project]
 name = "reportify-backend"
 version = "0.1.0"
-description = "FastAPI implementation of the Visual Workspace API."
+description = "FastAPI implementation of the Mchoro API."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",

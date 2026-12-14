@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Visual Workspace is a canvas-first diagramming app for system architecture, flowcharts, and database schemas. Users build diagrams from a component library, connect and label shapes, and keep projects in a personal workspace.
+Mchoro is a canvas-first diagramming app for system architecture, flowcharts, and database schemas. Users build diagrams from a component library, connect and label shapes, and keep projects in a personal workspace.
 
 The frontend runs against the real FastAPI backend in [`backend/`](../../backend). Requests use the documented `/api/v1` contract; a typed mock adapter remains available as a test double.
 

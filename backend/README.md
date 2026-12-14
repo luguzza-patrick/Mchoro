@@ -1,6 +1,6 @@
 # Reportify backend
 
-FastAPI implementation of the Visual Workspace API in [`openapi.yaml`](../openapi.yaml).
+FastAPI implementation of the Mchoro API in [`openapi.yaml`](../openapi.yaml).
 
 The service stores users and projects in a database through SQLAlchemy. It uses
 SQLite by default and seeds three demo projects when the database is empty.

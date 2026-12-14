@@ -13,6 +13,9 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { useTheme } from "@/features/workspace/theme";
+
+const themeScript = `(function(){try{var s=localStorage.getItem('mchoro-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
 function NotFoundComponent() {
   return (
@@ -82,10 +85,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Visual Workspace" },
-      { name: "description", content: "A visual diagramming and system-design workspace." },
-      { property: "og:title", content: "Visual Workspace" },
-      { property: "og:description", content: "A visual diagramming and system-design workspace." },
+      { title: "Mchoro" },
+      { name: "description", content: "Mchoro is a visual diagramming and system-design workspace." },
+      { property: "og:title", content: "Mchoro" },
+      { property: "og:description", content: "Mchoro is a visual diagramming and system-design workspace." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -107,6 +110,7 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <HeadContent />
       </head>
       <body suppressHydrationWarning>
@@ -119,12 +123,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const { theme } = useTheme();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <Toaster />
+      <Toaster theme={theme} />
     </QueryClientProvider>
   );
 }

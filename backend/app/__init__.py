@@ -1,1 +1,1 @@
-"""Visual Workspace API backend."""
+"""Mchoro API backend."""

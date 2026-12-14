@@ -23,11 +23,11 @@ STATIC_DIR = Path(
 ).resolve()
 
 app = FastAPI(
-    title="Visual Workspace API",
+    title="Mchoro API",
     version="1.0.0",
-    summary="Backend contract expected by the Visual Workspace frontend.",
+    summary="Backend contract expected by the Mchoro frontend.",
     description=(
-        "REST implementation of the Visual Workspace diagramming API. "
+        "REST implementation of the Mchoro diagramming API. "
         "Project endpoints require `Authorization: Bearer <token>`; obtain a token "
         "from `/api/v1/auth/login`. Projects are scoped to the authenticated user."
     ),

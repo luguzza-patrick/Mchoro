@@ -1,6 +1,6 @@
 # Frontend specifications
 
-Specifications for the Visual Workspace frontend that lives in [`frontend/`](../../frontend).
+Specifications for the Mchoro frontend that lives in [`frontend/`](../../frontend).
 
 These documents describe the current implemented behaviour. When code and spec disagree, treat the code as authoritative and update the spec with the change.
 
