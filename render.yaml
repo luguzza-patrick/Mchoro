@@ -21,7 +21,9 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    autoDeploy: true
+    # Deploys are triggered by GitHub Actions after all tests pass. Keep native
+    # auto-deploy off so a failing CI run never deploys.
+    autoDeploy: false
     envVars:
       # A strong signing secret, generated once by Render.
       - key: REPORTIFY_SECRET_KEY

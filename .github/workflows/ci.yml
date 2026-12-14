@@ -111,3 +111,21 @@ jobs:
             e2e/test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  deploy-render:
+    name: Deploy to Render
+    needs: [backend-tests, frontend-tests, compose-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Trigger Render deploy hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::error::RENDER_DEPLOY_HOOK_URL repository secret is not configured"
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 \
+            --request POST "$RENDER_DEPLOY_HOOK_URL"

@@ -58,6 +58,13 @@ storage, 100 CU-hours/month, scale-to-zero, no credit card).
    generates `REPORTIFY_SECRET_KEY` itself.
 4. Click **Apply** and wait for the image build (the frontend build is the slow
    part).
+5. Open the service in Render → **Settings → Build & Deploy**, copy the
+   **Deploy Hook** URL, then add it to GitHub under
+   **Settings → Secrets and variables → Actions** as `RENDER_DEPLOY_HOOK_URL`.
+   The CI workflow runs all backend, frontend, integration, and E2E tests on
+   pushes to `main`; only after every job passes does it POST to this hook to
+   trigger a Render deploy. [`render.yaml`](../render.yaml) sets
+   `autoDeploy: false` so Render does not deploy independently of CI.
 
 Your app is at `https://<service-name>.onrender.com`. The first request after
 15 idle minutes takes about a minute while Render wakes the container; Neon
