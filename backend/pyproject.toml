@@ -24,6 +24,3 @@ dev = [
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
-markers = [
-    "integration: exercises the docker-compose.yaml stack (run with --integration)",
-]

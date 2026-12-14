@@ -1,0 +1,17 @@
+[project]
+name = "reportify-integration"
+version = "0.1.0"
+description = "Cross-service integration tests for the Reportify Docker Compose stack."
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.28",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

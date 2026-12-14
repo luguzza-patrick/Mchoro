@@ -5,14 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import httpx
-import pytest
 
 from .helpers import empty_document, login
 
 if TYPE_CHECKING:
     from .conftest import ComposeStack
-
-pytestmark = pytest.mark.integration
 
 SEEDED_PROJECT_IDS = ["demo-architecture", "demo-flowchart", "demo-database"]
 

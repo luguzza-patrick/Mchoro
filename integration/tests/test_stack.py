@@ -6,12 +6,9 @@ import re
 from typing import TYPE_CHECKING
 
 import httpx
-import pytest
 
 if TYPE_CHECKING:
     from .conftest import ComposeStack
-
-pytestmark = pytest.mark.integration
 
 
 def test_health_endpoint_reports_ok(api: httpx.Client) -> None:

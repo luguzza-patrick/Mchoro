@@ -1,10 +1,9 @@
 """Fixtures for integration tests that run against the real Compose stack.
 
-The suite is opt-in (`pytest --integration`) because it builds the application
-image, starts PostgreSQL, and binds a host port. Each run gets its own Compose
-project name, Docker image, host port, and (most importantly) PostgreSQL volume
-so it cannot touch an existing ``reportify-postgres`` volume or a developer's
-running stack.
+The suite builds the application image, starts PostgreSQL, and binds a host
+port. Each run gets its own Compose project name, Docker image, host port, and
+(most importantly) PostgreSQL volume so it cannot touch an existing
+``reportify-postgres`` volume or a developer's running stack.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ import pytest
 
 from .helpers import DEMO_EMAIL, DEMO_PASSWORD, TEST_PASSWORD, unique_email
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 COMPOSE_FILE = REPO_ROOT / "docker-compose.yaml"
 OVERRIDE_FILE_NAME = "docker-compose.integration.yaml"
 

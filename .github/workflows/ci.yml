@@ -68,7 +68,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-          cache-dependency-glob: backend/uv.lock
+          cache-dependency-glob: |
+            backend/uv.lock
+            integration/uv.lock
 
       - uses: actions/setup-node@v4
         with:
@@ -76,8 +78,8 @@ jobs:
           cache: npm
           cache-dependency-path: e2e/package-lock.json
 
-      - name: Install backend dependencies
-        working-directory: backend
+      - name: Install integration test dependencies
+        working-directory: integration
         run: uv sync --frozen
 
       - name: Install E2E dependencies
@@ -91,9 +93,9 @@ jobs:
       - name: Build Docker Compose stack
         run: docker compose build
 
-      - name: Run backend integration tests against Compose
-        working-directory: backend
-        run: uv run pytest --integration tests/integration
+      - name: Run integration tests against Compose
+        working-directory: integration
+        run: uv run pytest
 
       - name: Run end-to-end tests against Compose
         working-directory: e2e

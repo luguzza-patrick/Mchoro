@@ -7,11 +7,8 @@ from copy import deepcopy
 from threading import Barrier
 
 import httpx
-import pytest
 
 from .helpers import empty_document, one_node_document, sample_document
-
-pytestmark = pytest.mark.integration
 
 SEEDED_PROJECT_IDS = ["demo-architecture", "demo-flowchart", "demo-database"]
 

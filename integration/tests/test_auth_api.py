@@ -7,8 +7,6 @@ import pytest
 
 from .helpers import DEMO_EMAIL, DEMO_PASSWORD, TEST_PASSWORD, unique_email
 
-pytestmark = pytest.mark.integration
-
 
 def test_demo_account_can_log_in_and_read_its_profile(api: httpx.Client) -> None:
     response = api.post(
