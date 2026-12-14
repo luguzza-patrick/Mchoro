@@ -124,8 +124,8 @@ jobs:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "::error::RENDER_DEPLOY_HOOK_URL repository secret is not configured"
-            exit 1
+            echo "::warning::RENDER_DEPLOY_HOOK_URL repository secret is not configured; skipping Render deploy"
+            exit 0
           fi
           curl --fail --silent --show-error --retry 3 --retry-delay 5 \
             --request POST "$RENDER_DEPLOY_HOOK_URL"
